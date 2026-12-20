@@ -1,5 +1,6 @@
 package com.flower.exhibition.server;
 
+import com.flower.exhibition.entity.Category;
 import com.flower.exhibition.entity.Entry;
 import com.flower.exhibition.entity.Participant;
 import com.flower.exhibition.entity.User;
@@ -12,7 +13,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.HashSet;
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -20,10 +24,11 @@ public class RegistrationService {
     private final UserRepository userRepo;
     private final ParticipantRepository participantRepo;
     private final EntryRepository entryRepo;
+    private final CategoryRepository categoryRepo;
     public record RegistrationResult(String token, String contactEmail, boolean alreadyRegistered) {}
 
     @Transactional
-    public RegistrationResult registerIndividual(String loginEmail) {
+    public RegistrationResult registerIndividual(String loginEmail, List<Long> categoryIds) {
         // If not the user then not allowed
         User user = userRepo.findByEmail(loginEmail)
                 .filter(u -> u.getRole() == Role.PARTICIPANT)
@@ -49,8 +54,15 @@ public class RegistrationService {
         }
 
         // OR else create a new entry and return it
+        Set<Long> ids = new HashSet<>(categoryIds);
+        List<Category> categories = categoryRepo.findAllById(ids);
+        if (categories.size() != ids.size()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown category");
+        }
+
         Entry entry = new Entry();
         entry.setParticipant(participant);
+        entry.setCategories(new HashSet<>(categories));
         entry = entryRepo.save(entry);                       // id is assigned here
 
         if (entry.getId() > 9999) {

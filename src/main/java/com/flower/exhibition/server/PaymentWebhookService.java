@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.HashSet;
 import java.util.Optional;
 
 @Service
@@ -60,6 +61,7 @@ public class PaymentWebhookService {
 
         Entry entry = new Entry();
         entry.setParticipant(participant);
+        entry.setCategories(new HashSet<>(payment.getCategories()));
         entry = entryRepo.save(entry);
         entry.setToken(String.format("%04d", entry.getId()));
 

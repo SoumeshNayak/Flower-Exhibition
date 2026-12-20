@@ -1,9 +1,11 @@
 package com.flower.exhibition.server;
 
+import com.flower.exhibition.entity.Category;
 import com.flower.exhibition.entity.Payment;
 import com.flower.exhibition.entity.User;
 import com.flower.exhibition.enums.PaymentStatus;
 import com.flower.exhibition.enums.Role;
+import com.flower.exhibition.repository.CategoryRepository;
 import com.flower.exhibition.repository.ParticipantRepository;
 import com.flower.exhibition.repository.PaymentRepository;
 import com.flower.exhibition.repository.UserRepository;
@@ -20,7 +22,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 @Service
 @Slf4j
@@ -29,6 +34,7 @@ public class PaymentService {
     private final PaymentRepository paymentRepo;
     private final UserRepository userRepo;
     private final ParticipantRepository participantRepo;
+    private final CategoryRepository categoryRepo;
     private final long feePerPlantPaise;
     private final int maxPlants;
     private final String keyId;
@@ -36,6 +42,7 @@ public class PaymentService {
     public PaymentService(PaymentRepository paymentRepo,
                           UserRepository userRepo,
                           ParticipantRepository participantRepo,
+                          CategoryRepository categoryRepo,
                           @Value("${app.razorpay.key-id}") String keyId,
                           @Value("${app.razorpay.key-secret}") String keySecret,
                           @Value("${app.razorpay.org-fee-paise}") long feePerPlantPaise,
@@ -43,6 +50,7 @@ public class PaymentService {
         this.paymentRepo = paymentRepo;
         this.userRepo = userRepo;
         this.participantRepo = participantRepo;
+        this.categoryRepo = categoryRepo;
         this.keyId = keyId;
         this.feePerPlantPaise = feePerPlantPaise;
         this.maxPlants = maxPlants;
@@ -54,7 +62,8 @@ public class PaymentService {
     public record LinkResponse(String linkId, String shortUrl, long amountPaise) {}
 
 
-    public OrderResponse createOrder(String loginEmail, String orgName, String orgEmail, int plantCount) throws RazorpayException {
+    public OrderResponse createOrder(String loginEmail, String orgName, String orgEmail, int plantCount,
+                                   List<Long> categoryIds) throws RazorpayException {
         User user = userRepo.findByEmail(loginEmail)
                 .filter(u -> u.getRole() == Role.PARTICIPANT)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Not a participant"));
@@ -62,6 +71,11 @@ public class PaymentService {
         if (plantCount < 1 || plantCount > maxPlants) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Plant count must be between 1 and " + maxPlants);
+        }
+        Set<Long> ids = new HashSet<>(categoryIds);
+        List<Category> categories = categoryRepo.findAllById(ids);
+        if (categories.size() != ids.size()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown category");
         }
         // If he or she is already participated as Individual then not allowed
         if (participantRepo.findByUserId(user.getId()).isPresent()) {
@@ -79,7 +93,8 @@ public class PaymentService {
             boolean fresh = p.getCreatedAt().isAfter(LocalDateTime.now().minusMinutes(30));
             boolean same = p.getPlantCount() == plantCount
                     && p.getOrgEmail().equals(email)
-                    && p.getOrgName().equals(orgName.trim());
+                    && p.getOrgName().equals(orgName.trim())
+                    && paymentRepo.findCategoryIds(p.getId()).equals(ids);
 
             if (fresh && same) {
                 return new OrderResponse(p.getRazorpayOrderId(), p.getAmountPaise(), "INR", keyId);
@@ -113,6 +128,7 @@ public class PaymentService {
         payment.setAmountPaise(amountPaise);
         payment.setRazorpayOrderId(orderId);
         payment.setStatus(PaymentStatus.CREATED);
+        payment.setCategories(new HashSet<>(categories));
         paymentRepo.save(payment);
         return new OrderResponse(orderId, amountPaise, "INR", keyId);
     }

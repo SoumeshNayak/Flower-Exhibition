@@ -9,6 +9,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -16,6 +17,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -36,20 +38,24 @@ public class ParticipantController {
                                    boolean alreadyRegistered,
                                    Boolean emailSent) {}
 
+    public record IndividualRequest(@NotEmpty List<Long> categoryIds) {}
+
     // For razorpay order request
     public record OrgOrderRequest(
             @NotBlank String orgName,
             @NotBlank @Email String orgEmail,
-            @NotNull @Min(1) Integer plantCount) {}
+            @NotNull @Min(1) Integer plantCount,
+            @NotEmpty List<Long> categoryIds) {}
 
     @PostMapping("/register/individual")
-    public RegisterResponse  registerIndividual(Authentication auth) {
+    public RegisterResponse registerIndividual(@Valid @RequestBody IndividualRequest req,
+                                               Authentication auth) {
         RegistrationService.RegistrationResult result;
         try {
-            result = registrationService.registerIndividual(auth.getName());
+            result = registrationService.registerIndividual(auth.getName(), req.categoryIds());
         } catch (DataIntegrityViolationException e) {
             // a parallel request registered this user first, so return the existing token
-            result = registrationService.registerIndividual(auth.getName());
+            result = registrationService.registerIndividual(auth.getName(), req.categoryIds());
         }
         Boolean emailSent = null;
         if (!result.alreadyRegistered()) {
@@ -62,7 +68,8 @@ public class ParticipantController {
     @PostMapping("/register/organization/order")
     public PaymentService.OrderResponse createOrgOrder(@Valid @RequestBody OrgOrderRequest req,
                                                        Authentication auth) throws RazorpayException {
-        return paymentService.createOrder(auth.getName(), req.orgName(), req.orgEmail(), req.plantCount());
+        return paymentService.createOrder(auth.getName(), req.orgName(), req.orgEmail(), req.plantCount(),
+                req.categoryIds());
     }
 
     @GetMapping("/org-fee")

@@ -6,6 +6,8 @@ import lombok.*;
 import org.hibernate.annotations.*;
 
 import java.time.LocalDateTime;
+import java.util.HashSet;
+import java.util.Set;
 
 @Entity
 @Table(name = "payments")
@@ -46,4 +48,10 @@ public class Payment {
     private LocalDateTime createdAt;
 
     private LocalDateTime paidAt;
+
+    @ManyToMany
+    @JoinTable(name = "payment_categories",
+            joinColumns = @JoinColumn(name = "payment_id"),
+            inverseJoinColumns = @JoinColumn(name = "category_id"))
+    private Set<Category> categories = new HashSet<>();
 }
