@@ -1,6 +1,7 @@
 package com.flower.exhibition.server;
 
 
+import com.flower.exhibition.entity.Category;
 import com.flower.exhibition.entity.Entry;
 import com.flower.exhibition.entity.Review;
 import com.flower.exhibition.entity.User;
@@ -14,7 +15,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -28,6 +33,7 @@ public class JudgeService {
 
     public record TokenLookup(String token, Integer myScore) {}   // myScore is null if not scored yet
     public record ReviewResult(String token, int score) {}
+    public record TokenSummary(String token, List<String> categories, Integer myScore) {}
 
     // check if the judge is approved
     private User loadApprovedJudge(String email) {
@@ -43,6 +49,12 @@ public class JudgeService {
         }
         return String.format("%04d", Integer.parseInt(t));
     }
+    // the judge must share at least one category with the token
+    private void requireSharedCategory(Entry entry, User judge) {
+        if (entryRepo.countSharedCategories(entry.getId(), judge.getId()) == 0) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "This token is not in your categories");
+        }
+    }
     // Check if the entry is present?
     private Entry findEntry(String rawToken) {
         String token = normalizeToken(rawToken);
@@ -55,6 +67,7 @@ public class JudgeService {
     public TokenLookup lookupToken(String judgeEmail, String rawToken) {
         User judge = loadApprovedJudge(judgeEmail);
         Entry entry = findEntry(rawToken);
+        requireSharedCategory(entry, judge);
 
         Integer myScore = reviewRepo.findByEntryIdAndJudgeId(entry.getId(), judge.getId())
                 .map(Review::getScore)
@@ -73,6 +86,7 @@ public class JudgeService {
 
         User judge = loadApprovedJudge(judgeEmail);
         Entry entry = findEntry(rawToken);
+        requireSharedCategory(entry, judge);
 
         Review review = reviewRepo.findByEntryIdAndJudgeId(entry.getId(), judge.getId())
                 .orElseGet(() -> {
@@ -86,6 +100,27 @@ public class JudgeService {
         reviewRepo.save(review);
         return new ReviewResult(entry.getToken(), score);
     }
+    // All tokens that share a category with this judge
+    @Transactional(readOnly = true)
+    public List<TokenSummary> listMyTokens(String judgeEmail) {
+        User judge = loadApprovedJudge(judgeEmail);
+        Set<Long> myCategoryIds = judge.getCategories().stream()
+                .map(Category::getId).collect(Collectors.toSet());
+        Map<String, Integer> myScores = reviewRepo.findByJudgeId(judge.getId()).stream()
+                .collect(Collectors.toMap(r -> r.getEntry().getToken(), r -> r.getScore()));
+
+        return entryRepo.findEntriesSharingCategories(judge.getId()).stream()
+                .map(e -> new TokenSummary(
+                        e.getToken(),
+                        e.getCategories().stream()
+                                .filter(c -> myCategoryIds.contains(c.getId()))
+                                .sorted(Comparator.comparing(Category::getClassCode).thenComparing(Category::getSubCode))
+                                .map(c -> c.getClassCode() + "/" + c.getSubCode())
+                                .toList(),
+                        myScores.get(e.getToken())))
+                .toList();
+    }
+
     // Get all the review given to tokens by a perticular judge
     @Transactional(readOnly = true)
     public List<ReviewResult> listMyReviews(String judgeEmail) {

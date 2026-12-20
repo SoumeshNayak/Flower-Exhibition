@@ -6,6 +6,12 @@ Keep one entry per change, newest at the bottom of each section.
 
 | Date | Author | Area | Change | Files |
 |---|---|---|---|---|
+| 2026-12-20 | Claude (applied by Soumesh) | Categories | Step 1: Category entity, repository, service, `GET /api/categories`, seed SQL (45 rows) | entity/Category, repository/CategoryRepository, server/CategoryService, controller/CategoryController, sql/categories-seed.sql |
+| 2026-12-20 | Claude (applied by Soumesh) | Categories | Step 2: individual registration requires `categoryIds`, saved in `entry_categories` (API change) | entity/Entry, server/RegistrationService, controller/ParticipantController |
+| 2026-12-20 | Claude (applied by Soumesh) | Categories | Step 3: organization order requires `categoryIds`, saved on Payment in `payment_categories` and copied to the entry by the webhook (API change) | entity/Payment, repository/PaymentRepository, server/PaymentService, server/PaymentWebhookService, controller/ParticipantController |
+| 2026-12-20 | Claude (applied by Soumesh) | Categories | Step 4: admin assigns categories to judges (`judge_categories`). `PUT /api/admin/judges/categories` replaces a judge's whole set; `GET /api/admin/judges` now lists each judge's categories | entity/User, server/AdminService, controller/AdminController |
+| 2026-12-20 | Claude (applied by Soumesh) | Categories | Step 5: judges see and score only tokens in their own categories (403 "This token is not in your categories" otherwise). New `GET /api/judge/tokens` | repository/EntryRepository, server/JudgeService, controller/JudgeController |
+| 2026-12-20 | Claude (applied by Soumesh) | Categories | Step 6: winners per category. New `GET /api/admin/results/by-category` ranks tokens inside each category (equal averages share a rank); overall results unchanged | repository/ReviewRepository, server/AdminResultsService, controller/AdminController |
 
 ## Baseline: built before this log started (up to 2026-12-20)
 

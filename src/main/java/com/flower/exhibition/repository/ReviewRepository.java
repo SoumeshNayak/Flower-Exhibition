@@ -23,9 +23,30 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
         """)
     List<TokenAverage> findTokenAverages();
 
+    @Query("""
+        select c.id as categoryId, c.classCode as classCode, c.className as className,
+               c.subCode as subCode, c.subName as subName,
+               e.token as token, avg(r.score) as averageScore, count(r) as reviewCount
+        from Review r join r.entry e join e.categories c
+        group by c.id, c.classCode, c.className, c.subCode, c.subName, e.token
+        order by c.classCode, c.subCode, avg(r.score) desc, e.token
+        """)
+    List<TokenCategoryAverage> findTokenAveragesByCategory();
+
 
     // NEW: a "projection", a read-only shape for the query result
     interface TokenAverage {
+        String getToken();
+        Double getAverageScore();
+        Long getReviewCount();
+    }
+
+    interface TokenCategoryAverage {
+        Long getCategoryId();
+        String getClassCode();
+        String getClassName();
+        String getSubCode();
+        String getSubName();
         String getToken();
         Double getAverageScore();
         Long getReviewCount();

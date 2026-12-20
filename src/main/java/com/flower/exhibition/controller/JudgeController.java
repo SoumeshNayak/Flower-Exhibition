@@ -23,6 +23,11 @@ public class JudgeController {
             @NotBlank String token,
             @NotNull Integer score) {}
 
+    @GetMapping("/tokens")
+    public List<JudgeService.TokenSummary> myTokens(Authentication auth) {
+        return judgeService.listMyTokens(auth.getName());
+    }
+
     @GetMapping("/tokens/{token}")
     public JudgeService.TokenLookup lookup(@PathVariable String token, Authentication auth) {
         return judgeService.lookupToken(auth.getName(), token);

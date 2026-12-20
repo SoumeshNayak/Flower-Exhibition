@@ -7,6 +7,7 @@ import com.flower.exhibition.server.AdminService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
@@ -20,6 +21,9 @@ public class AdminController {
     private final AdminService adminService;
 
     public record JudgeRequest(@NotBlank @Email String email) {}
+
+    public record JudgeCategoriesRequest(@NotBlank @Email String email,
+                                         @NotNull List<Long> categoryIds) {}
 
     public record JudgeResponse(String email, UserStatus status) {
         static JudgeResponse from(User u) {
@@ -37,9 +41,14 @@ public class AdminController {
         return JudgeResponse.from(adminService.blockJudge(req.email()));
     }
 
+    @PutMapping("/categories")
+    public AdminService.JudgeView setCategories(@Valid @RequestBody JudgeCategoriesRequest req) {
+        return adminService.setCategories(req.email(), req.categoryIds());
+    }
+
     @GetMapping
-    public List<JudgeResponse> list() {
-        return adminService.listJudges().stream().map(JudgeResponse::from).toList();
+    public List<AdminService.JudgeView> list() {
+        return adminService.listJudgeViews();
     }
 
     @RestController
@@ -52,6 +61,11 @@ public class AdminController {
         @GetMapping
         public AdminResultsService.Results results() {
             return resultsService.getResults();
+        }
+
+        @GetMapping("/by-category")
+        public List<AdminResultsService.CategoryResult> byCategory() {
+            return resultsService.getResultsByCategory();
         }
     }
 }
