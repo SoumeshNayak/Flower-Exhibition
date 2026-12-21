@@ -2,7 +2,9 @@ package com.flower.exhibition.repository;
 
 import com.flower.exhibition.entity.Review;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 import java.util.Optional;
@@ -32,6 +34,10 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
         order by c.classCode, c.subCode, avg(r.score) desc, e.token
         """)
     List<TokenCategoryAverage> findTokenAveragesByCategory();
+
+    @Modifying
+    @Query("delete from Review r where r.entry.id = :entryId")
+    void deleteByEntryId(@Param("entryId") Long entryId);
 
 
     // NEW: a "projection", a read-only shape for the query result

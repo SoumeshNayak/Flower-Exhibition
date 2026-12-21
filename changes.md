@@ -12,6 +12,8 @@ Keep one entry per change, newest at the bottom of each section.
 | 2026-12-20 | Claude (applied by Soumesh) | Categories | Step 4: admin assigns categories to judges (`judge_categories`). `PUT /api/admin/judges/categories` replaces a judge's whole set; `GET /api/admin/judges` now lists each judge's categories | entity/User, server/AdminService, controller/AdminController |
 | 2026-12-20 | Claude (applied by Soumesh) | Categories | Step 5: judges see and score only tokens in their own categories (403 "This token is not in your categories" otherwise). New `GET /api/judge/tokens` | repository/EntryRepository, server/JudgeService, controller/JudgeController |
 | 2026-12-20 | Claude (applied by Soumesh) | Categories | Step 6: winners per category. New `GET /api/admin/results/by-category` ranks tokens inside each category (equal averages share a rank); overall results unchanged | repository/ReviewRepository, server/AdminResultsService, controller/AdminController |
+| 2026-12-21 | Claude (applied by Soumesh) | Admin tokens | Step 7: admin deletes a token. `DELETE /api/admin/tokens/{token}` removes the entry, its reviews and its categories. Participant and payment data stay | repository/ReviewRepository, server/AdminTokenService, controller/AdminTokenController |
+| 2026-12-21 | Claude (applied by Soumesh) | Admin tokens | Step 8: admin edits a token's categories. `PUT /api/admin/tokens/{token}/categories` replaces the whole set (at least one category) | server/AdminTokenService, controller/AdminTokenController |
 
 ## Baseline: built before this log started (up to 2026-12-20)
 
