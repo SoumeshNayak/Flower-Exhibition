@@ -31,9 +31,9 @@ public class JudgeService {
     @Value("${app.max-score}")
     private int maxScore;
 
-    public record TokenLookup(String token, Integer myScore) {}   // myScore is null if not scored yet
-    public record ReviewResult(String token, int score) {}
-    public record TokenSummary(String token, List<String> categories, Integer myScore) {}
+    public record TokenLookup(String token, Double myScore) {}   // myScore is null if not scored yet
+    public record ReviewResult(String token, double score) {}
+    public record TokenSummary(String token, List<String> categories, Double myScore) {}
 
     // check if the judge is approved
     private User loadApprovedJudge(String email) {
@@ -69,7 +69,7 @@ public class JudgeService {
         Entry entry = findEntry(rawToken);
         requireSharedCategory(entry, judge);
 
-        Integer myScore = reviewRepo.findByEntryIdAndJudgeId(entry.getId(), judge.getId())
+        Double myScore = reviewRepo.findByEntryIdAndJudgeId(entry.getId(), judge.getId())
                 .map(Review::getScore)
                 .orElse(null);
         return new TokenLookup(entry.getToken(), myScore);
@@ -78,10 +78,10 @@ public class JudgeService {
 //    Picks 8 and presses Submit
 //    Save the score, or change it if the judge already gave one
     @Transactional
-    public ReviewResult submitReview(String judgeEmail, String rawToken, int score) {
-        if (score < 0 || score > maxScore) {
+    public ReviewResult submitReview(String judgeEmail, String rawToken, double score) {
+        if (score < 0 || score > maxScore || (score * 2) % 1 != 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Score must be between 0 and " + maxScore);
+                    "Score must be between 0 and " + maxScore + ", in steps of 0.5");
         }
 
         User judge = loadApprovedJudge(judgeEmail);
@@ -106,7 +106,7 @@ public class JudgeService {
         User judge = loadApprovedJudge(judgeEmail);
         Set<Long> myCategoryIds = judge.getCategories().stream()
                 .map(Category::getId).collect(Collectors.toSet());
-        Map<String, Integer> myScores = reviewRepo.findByJudgeId(judge.getId()).stream()
+        Map<String, Double> myScores = reviewRepo.findByJudgeId(judge.getId()).stream()
                 .collect(Collectors.toMap(r -> r.getEntry().getToken(), r -> r.getScore()));
 
         return entryRepo.findEntriesSharingCategories(judge.getId()).stream()

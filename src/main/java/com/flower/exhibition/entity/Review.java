@@ -31,7 +31,7 @@ public class Review {
     private User judge;
 
     @Column(nullable = false)
-    private int score;
+    private double score;
 
     @Column(length = 1000)
     private String comment;

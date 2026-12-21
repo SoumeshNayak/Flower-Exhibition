@@ -21,7 +21,7 @@ public class JudgeController {
 
     public record SubmitReviewRequest(
             @NotBlank String token,
-            @NotNull Integer score) {}
+            @NotNull Double score) {}
 
     @GetMapping("/tokens")
     public List<JudgeService.TokenSummary> myTokens(Authentication auth) {

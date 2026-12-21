@@ -14,6 +14,8 @@ Keep one entry per change, newest at the bottom of each section.
 | 2026-12-20 | Claude (applied by Soumesh) | Categories | Step 6: winners per category. New `GET /api/admin/results/by-category` ranks tokens inside each category (equal averages share a rank); overall results unchanged | repository/ReviewRepository, server/AdminResultsService, controller/AdminController |
 | 2026-12-21 | Claude (applied by Soumesh) | Admin tokens | Step 7: admin deletes a token. `DELETE /api/admin/tokens/{token}` removes the entry, its reviews and its categories. Participant and payment data stay | repository/ReviewRepository, server/AdminTokenService, controller/AdminTokenController |
 | 2026-12-21 | Claude (applied by Soumesh) | Admin tokens | Step 8: admin edits a token's categories. `PUT /api/admin/tokens/{token}/categories` replaces the whole set (at least one category) | server/AdminTokenService, controller/AdminTokenController |
+| 2026-12-21 | Soumesh | Categories | Step 9: added the 21 missing categories (classes E, K, L, M, N, O, P) so the list matches the frontend. Total is now 66 | sql/categories-seed-2.sql |
+| 2026-12-21 | Claude (applied by Soumesh) | Judge scoring | Step 10: marks can be decimals in steps of 0.5 (0 to 10). `reviews.score` is now DOUBLE (SQL run by Soumesh) | entity/Review, controller/JudgeController, server/JudgeService |
 
 ## Baseline: built before this log started (up to 2026-12-20)
 
