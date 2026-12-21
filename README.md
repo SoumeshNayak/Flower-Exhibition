@@ -102,6 +102,19 @@ In the Razorpay dashboard, add a webhook with the URL `https://<your-ngrok-domai
 
 Errors use one JSON shape: `{ "status": 409, "message": "..." }`. A missing or expired token returns 401, and a wrong role returns 403.
 
+## Frontend
+
+The React app (Vite + TypeScript) lives in `frontend/`. It needs the backend running on port 8081.
+
+```
+cd frontend
+copy .env.example .env
+npm install
+npm run dev
+```
+
+It opens at http://localhost:5173. The API address is set in `frontend/.env` (`VITE_API_BASE_URL`). The backend allows this origin through `app.cors.allowed-origins`.
+
 ## Status
 
 Working: login, judge approval, scoring, results, individual and organization registration.

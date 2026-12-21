@@ -23,6 +23,7 @@ Keep one entry per change, newest at the bottom of each section.
 | 2026-12-21 | Claude (applied by Soumesh) | Admin registrations | Step 15: `GET /api/admin/registrations`, edit `PUT /api/admin/registrations/{token}`. Deleting an institution also frees it to register again. Removing a category deletes its marks | server/AdminTokenService, controller/AdminRegistrationController, repository/ReviewRepository |
 | 2026-12-21 | Claude (applied by Soumesh) | Results | Step 16: `GET /api/admin/results/entries` (per entry, with each judge's marks and rank). By-category results count only that category's marks | server/AdminEntryResultsService, controller/AdminEntryResultsController, repository/ReviewRepository |
 | 2026-12-21 | Claude (applied by Soumesh) | Testing | Postman collection for judge scoring (15 requests with automatic checks) | postman/flower-exhibition.postman_collection.json |
+| 2026-12-21 | Claude (applied by Soumesh) | Repo | Added the React frontend under `frontend/` (copy of C:\plant, UI unchanged). `node_modules`, `dist` and `.env` are git-ignored, `.env.example` added | frontend/, .gitignore, README.md |
 
 ## Baseline: built before this log started (up to 2026-12-20)
 
