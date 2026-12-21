@@ -49,7 +49,7 @@ public class AuthService {
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Not authorised as judge");
             }
         } else {
-            boolean staff = admin || userRepo.findByEmail(email)
+            boolean staff = !admin && userRepo.findByEmail(email)
                     .map(u -> u.getRole() != Role.PARTICIPANT).orElse(false);
             if (staff) {
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Use the judge login");

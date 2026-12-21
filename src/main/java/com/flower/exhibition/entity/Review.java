@@ -12,7 +12,7 @@ import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "reviews",
-        uniqueConstraints = @UniqueConstraint(columnNames = {"entry_id", "judge_id"}))
+        uniqueConstraints = @UniqueConstraint(columnNames = {"entry_id", "judge_id", "category_id"}))
 @Check(constraints = "score >= 0 AND score <= 10")
 @Getter
 @Setter @NoArgsConstructor
@@ -29,6 +29,10 @@ public class Review {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "judge_id", nullable = false)
     private User judge;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "category_id", nullable = false)
+    private Category category;
 
     @Column(nullable = false)
     private double score;

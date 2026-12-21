@@ -2,18 +2,22 @@ package com.flower.exhibition.controller;
 
 import com.flower.exhibition.server.PaymentService;
 import com.flower.exhibition.server.PaymentStatusService;
+import com.flower.exhibition.server.RegistrationQueryService;
 import com.flower.exhibition.server.RegistrationService;
 import com.flower.exhibition.server.TokenNotificationService;
 import com.razorpay.RazorpayException;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
@@ -29,6 +33,7 @@ public class ParticipantController {
     private final TokenNotificationService notificationService;
     private final PaymentService paymentService;
     private final PaymentStatusService paymentStatusService;
+    private final RegistrationQueryService registrationQueryService;
 
     @Value("${app.razorpay.org-fee-paise}")
     private long feePerPlantPaise;
@@ -38,24 +43,44 @@ public class ParticipantController {
                                    boolean alreadyRegistered,
                                    Boolean emailSent) {}
 
-    public record IndividualRequest(@NotEmpty List<Long> categoryIds) {}
+    public record IndividualRequest(
+            @NotBlank String name,
+            String contactPerson,
+            @NotBlank @Pattern(regexp = "\\d{10}", message = "Mobile number must be 10 digits") String mobile,
+            String telephone,
+            @NotBlank String address,
+            @NotNull @AssertTrue(message = "Please accept the declaration") Boolean declarationAccepted,
+            @NotEmpty List<Long> categoryIds) {
+        public RegistrationService.Profile profile() {
+            return new RegistrationService.Profile(name, contactPerson, mobile, telephone, address);
+        }
+    }
 
     // For razorpay order request
     public record OrgOrderRequest(
-            @NotBlank String orgName,
+            @NotBlank String name,
             @NotBlank @Email String orgEmail,
+            String contactPerson,
+            @NotBlank @Pattern(regexp = "\\d{10}", message = "Mobile number must be 10 digits") String mobile,
+            String telephone,
+            @NotBlank String address,
+            @NotNull @AssertTrue(message = "Please accept the declaration") Boolean declarationAccepted,
             @NotNull @Min(1) Integer plantCount,
-            @NotEmpty List<Long> categoryIds) {}
+            @NotEmpty List<Long> categoryIds) {
+        public RegistrationService.Profile profile() {
+            return new RegistrationService.Profile(name, contactPerson, mobile, telephone, address);
+        }
+    }
 
     @PostMapping("/register/individual")
     public RegisterResponse registerIndividual(@Valid @RequestBody IndividualRequest req,
                                                Authentication auth) {
         RegistrationService.RegistrationResult result;
         try {
-            result = registrationService.registerIndividual(auth.getName(), req.categoryIds());
+            result = registrationService.registerIndividual(auth.getName(), req.profile(), req.categoryIds());
         } catch (DataIntegrityViolationException e) {
             // a parallel request registered this user first, so return the existing token
-            result = registrationService.registerIndividual(auth.getName(), req.categoryIds());
+            result = registrationService.registerIndividual(auth.getName(), req.profile(), req.categoryIds());
         }
         Boolean emailSent = null;
         if (!result.alreadyRegistered()) {
@@ -68,8 +93,16 @@ public class ParticipantController {
     @PostMapping("/register/organization/order")
     public PaymentService.OrderResponse createOrgOrder(@Valid @RequestBody OrgOrderRequest req,
                                                        Authentication auth) throws RazorpayException {
-        return paymentService.createOrder(auth.getName(), req.orgName(), req.orgEmail(), req.plantCount(),
-                req.categoryIds());
+        return paymentService.createOrder(auth.getName(), req.orgEmail(), req.plantCount(),
+                req.profile(), req.categoryIds());
+    }
+
+    // The logged-in participant's own registration (204 if they have not registered yet)
+    @GetMapping("/me")
+    public ResponseEntity<RegistrationQueryService.RegistrationView> myRegistration(Authentication auth) {
+        return registrationQueryService.myRegistration(auth.getName())
+                .map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
     @GetMapping("/org-fee")

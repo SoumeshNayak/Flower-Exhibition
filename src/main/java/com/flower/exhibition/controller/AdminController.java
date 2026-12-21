@@ -9,6 +9,7 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -20,7 +21,9 @@ public class AdminController {
 
     private final AdminService adminService;
 
-    public record JudgeRequest(@NotBlank @Email String email) {}
+    public record JudgeRequest(@NotBlank @Email String email, String name) {}
+
+    public record CategoryIdsRequest(@NotNull List<Long> categoryIds) {}
 
     public record JudgeCategoriesRequest(@NotBlank @Email String email,
                                          @NotNull List<Long> categoryIds) {}
@@ -33,7 +36,7 @@ public class AdminController {
 
     @PostMapping("/approve")
     public JudgeResponse approve(@Valid @RequestBody JudgeRequest req) {
-        return JudgeResponse.from(adminService.approveJudge(req.email()));
+        return JudgeResponse.from(adminService.approveJudge(req.email(), req.name()));
     }
 
     @PostMapping("/block")
@@ -44,6 +47,18 @@ public class AdminController {
     @PutMapping("/categories")
     public AdminService.JudgeView setCategories(@Valid @RequestBody JudgeCategoriesRequest req) {
         return adminService.setCategories(req.email(), req.categoryIds());
+    }
+
+    @PutMapping("/{id}/categories")
+    public AdminService.JudgeView setCategoriesById(@PathVariable Long id,
+                                                    @Valid @RequestBody CategoryIdsRequest req) {
+        return adminService.setCategoriesById(id, req.categoryIds());
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> remove(@PathVariable Long id) {
+        adminService.removeJudge(id);
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping

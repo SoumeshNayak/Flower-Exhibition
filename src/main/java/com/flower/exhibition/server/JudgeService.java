@@ -15,7 +15,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -31,9 +33,28 @@ public class JudgeService {
     @Value("${app.max-score}")
     private int maxScore;
 
-    public record TokenLookup(String token, Double myScore) {}   // myScore is null if not scored yet
-    public record ReviewResult(String token, double score) {}
-    public record TokenSummary(String token, List<String> categories, Double myScore) {}
+    // An "entry" is one token in one category. entryId looks like "0004-2" (token, category id).
+    public record EntryView(String entryId, String token, Long categoryId, String code,
+                            String classLetter, String categoryLabel, Double marks) {}   // marks is null if not scored yet
+    public record TokenLookup(String token, List<EntryView> entries) {}
+    public record ReviewResult(String entryId, String token, String code, double score) {}
+    public record JudgeProfile(String name, String email, List<String> categoryCodes) {}
+
+    private static final Comparator<EntryView> ENTRY_ORDER =
+            Comparator.comparing(EntryView::code).thenComparing(EntryView::token);
+
+    private static String entryId(String token, Long categoryId) {
+        return token + "-" + categoryId;
+    }
+
+    private static String codeOf(Category c) {
+        return c.getClassCode() + "/" + c.getSubCode();
+    }
+
+    private static EntryView toView(Entry e, Category c, Double marks) {
+        return new EntryView(entryId(e.getToken(), c.getId()), e.getToken(), c.getId(), codeOf(c),
+                c.getClassCode(), c.getSubName(), marks);
+    }
 
     // check if the judge is approved
     private User loadApprovedJudge(String email) {
@@ -61,24 +82,41 @@ public class JudgeService {
         return entryRepo.findByToken(token)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Token not found"));
     }
+    // this judge's marks, keyed by "entryId:categoryId"
+    private Map<String, Double> myMarks(Long judgeId) {
+        Map<String, Double> marks = new HashMap<>();
+        for (Review r : reviewRepo.findByJudgeId(judgeId)) {
+            marks.put(r.getEntry().getId() + ":" + r.getCategory().getId(), r.getScore());
+        }
+        return marks;
+    }
+
     //Types token 7 and presses Search
-    //Does this token exist, and have I already scored it?
+    //Which of this token's categories can I score, and have I already scored them?
     @Transactional(readOnly = true)
     public TokenLookup lookupToken(String judgeEmail, String rawToken) {
         User judge = loadApprovedJudge(judgeEmail);
         Entry entry = findEntry(rawToken);
         requireSharedCategory(entry, judge);
 
-        Double myScore = reviewRepo.findByEntryIdAndJudgeId(entry.getId(), judge.getId())
-                .map(Review::getScore)
-                .orElse(null);
-        return new TokenLookup(entry.getToken(), myScore);
+        Set<Long> myCategoryIds = judge.getCategories().stream()
+                .map(Category::getId).collect(Collectors.toSet());
+        Map<String, Double> marks = myMarks(judge.getId());
+
+        List<EntryView> entries = new ArrayList<>();
+        for (Category c : entry.getCategories()) {
+            if (myCategoryIds.contains(c.getId())) {
+                entries.add(toView(entry, c, marks.get(entry.getId() + ":" + c.getId())));
+            }
+        }
+        entries.sort(ENTRY_ORDER);
+        return new TokenLookup(entry.getToken(), entries);
     }
 
 //    Picks 8 and presses Submit
-//    Save the score, or change it if the judge already gave one
+//    Save the marks for this token in this category, or change them if the judge already gave some
     @Transactional
-    public ReviewResult submitReview(String judgeEmail, String rawToken, double score) {
+    public ReviewResult submitReview(String judgeEmail, String rawToken, Long categoryId, double score) {
         if (score < 0 || score > maxScore || (score * 2) % 1 != 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Score must be between 0 and " + maxScore + ", in steps of 0.5");
@@ -86,47 +124,72 @@ public class JudgeService {
 
         User judge = loadApprovedJudge(judgeEmail);
         Entry entry = findEntry(rawToken);
-        requireSharedCategory(entry, judge);
 
-        Review review = reviewRepo.findByEntryIdAndJudgeId(entry.getId(), judge.getId())
+        Category category = entry.getCategories().stream()
+                .filter(c -> c.getId().equals(categoryId))
+                .findFirst()
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN,
+                        "This token is not in that category"));
+        boolean assigned = judge.getCategories().stream().anyMatch(c -> c.getId().equals(categoryId));
+        if (!assigned) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "That category is not assigned to you");
+        }
+
+        Review review = reviewRepo.findByEntryIdAndJudgeIdAndCategoryId(entry.getId(), judge.getId(), categoryId)
                 .orElseGet(() -> {
                     Review r = new Review();
                     r.setEntry(entry);
                     r.setJudge(judge);
+                    r.setCategory(category);
                     return r;
                 });
 
         review.setScore(score);
         reviewRepo.save(review);
-        return new ReviewResult(entry.getToken(), score);
+        return new ReviewResult(entryId(entry.getToken(), categoryId), entry.getToken(), codeOf(category), score);
     }
-    // All tokens that share a category with this judge
+    // All entries (token + category) that this judge is allowed to score
     @Transactional(readOnly = true)
-    public List<TokenSummary> listMyTokens(String judgeEmail) {
+    public List<EntryView> listMyEntries(String judgeEmail) {
         User judge = loadApprovedJudge(judgeEmail);
         Set<Long> myCategoryIds = judge.getCategories().stream()
                 .map(Category::getId).collect(Collectors.toSet());
-        Map<String, Double> myScores = reviewRepo.findByJudgeId(judge.getId()).stream()
-                .collect(Collectors.toMap(r -> r.getEntry().getToken(), r -> r.getScore()));
+        Map<String, Double> marks = myMarks(judge.getId());
 
-        return entryRepo.findEntriesSharingCategories(judge.getId()).stream()
-                .map(e -> new TokenSummary(
-                        e.getToken(),
-                        e.getCategories().stream()
-                                .filter(c -> myCategoryIds.contains(c.getId()))
-                                .sorted(Comparator.comparing(Category::getClassCode).thenComparing(Category::getSubCode))
-                                .map(c -> c.getClassCode() + "/" + c.getSubCode())
-                                .toList(),
-                        myScores.get(e.getToken())))
-                .toList();
+        List<EntryView> entries = new ArrayList<>();
+        for (Entry e : entryRepo.findEntriesSharingCategories(judge.getId())) {
+            for (Category c : e.getCategories()) {
+                if (myCategoryIds.contains(c.getId())) {
+                    entries.add(toView(e, c, marks.get(e.getId() + ":" + c.getId())));
+                }
+            }
+        }
+        entries.sort(ENTRY_ORDER);
+        return entries;
     }
 
-    // Get all the review given to tokens by a perticular judge
+    // The judge's own profile: name and the categories assigned to them
+    @Transactional(readOnly = true)
+    public JudgeProfile myProfile(String judgeEmail) {
+        User judge = loadApprovedJudge(judgeEmail);
+        List<String> codes = judge.getCategories().stream()
+                .sorted(Comparator.comparing(Category::getClassCode).thenComparing(Category::getSubCode))
+                .map(JudgeService::codeOf)
+                .toList();
+        String name = (judge.getName() == null || judge.getName().isBlank()) ? judge.getEmail() : judge.getName();
+        return new JudgeProfile(name, judge.getEmail(), codes);
+    }
+
+    // Get all the marks given by a perticular judge
     @Transactional(readOnly = true)
     public List<ReviewResult> listMyReviews(String judgeEmail) {
         User judge = loadApprovedJudge(judgeEmail);
         return reviewRepo.findByJudgeId(judge.getId()).stream()
-                .map(r -> new ReviewResult(r.getEntry().getToken(), r.getScore()))
+                .map(r -> new ReviewResult(
+                        entryId(r.getEntry().getToken(), r.getCategory().getId()),
+                        r.getEntry().getToken(),
+                        codeOf(r.getCategory()),
+                        r.getScore()))
                 .toList();
     }
 

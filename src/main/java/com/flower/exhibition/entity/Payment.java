@@ -28,6 +28,13 @@ public class Payment {
     @Column(nullable = false)
     private String orgEmail;
 
+    // form details kept here until the payment succeeds, then copied to the participant
+    private String contactPerson;
+    private String mobile;
+    private String telephone;
+    @Column(length = 1000)
+    private String address;
+
     @Column(nullable = false)
     private int plantCount;
 

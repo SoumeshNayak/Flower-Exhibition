@@ -21,11 +21,17 @@ public class JudgeController {
 
     public record SubmitReviewRequest(
             @NotBlank String token,
+            @NotNull Long categoryId,
             @NotNull Double score) {}
 
-    @GetMapping("/tokens")
-    public List<JudgeService.TokenSummary> myTokens(Authentication auth) {
-        return judgeService.listMyTokens(auth.getName());
+    @GetMapping("/me")
+    public JudgeService.JudgeProfile me(Authentication auth) {
+        return judgeService.myProfile(auth.getName());
+    }
+
+    @GetMapping("/entries")
+    public List<JudgeService.EntryView> myEntries(Authentication auth) {
+        return judgeService.listMyEntries(auth.getName());
     }
 
     @GetMapping("/tokens/{token}")
@@ -36,7 +42,7 @@ public class JudgeController {
     @PostMapping("/reviews")
     public JudgeService.ReviewResult submit(@Valid @RequestBody SubmitReviewRequest req,
                                             Authentication auth) {
-        return judgeService.submitReview(auth.getName(), req.token(), req.score());
+        return judgeService.submitReview(auth.getName(), req.token(), req.categoryId(), req.score());
     }
 
     @GetMapping("/reviews")

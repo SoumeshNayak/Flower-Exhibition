@@ -13,6 +13,10 @@ public interface EntryRepository extends JpaRepository<Entry, Long> {
     Optional<Entry> findByParticipantId(Long participantId);
     boolean existsByParticipantId(Long participantId);    // blocks a second upload
 
+    // number of entries = tokens x categories
+    @Query("select count(c) from Entry e join e.categories c")
+    long countEntryCategories();
+
     @Query("""
         select count(c) from Entry e join e.categories c
         where e.id = :entryId

@@ -27,4 +27,13 @@ public class Participant {
 
     @Column(nullable = false, unique = true)
     private String contactEmail;
+
+    // registration form details (name of the grower, or of the institution)
+    private String name;
+    private String contactPerson;
+    private String mobile;
+    private String telephone;
+    @Column(length = 1000)
+    private String address;
+    private Boolean declarationAccepted;
 }

@@ -5,6 +5,7 @@ import com.flower.exhibition.entity.User;
 import com.flower.exhibition.enums.Role;
 import com.flower.exhibition.enums.UserStatus;
 import com.flower.exhibition.repository.CategoryRepository;
+import com.flower.exhibition.repository.ReviewRepository;
 import com.flower.exhibition.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -24,12 +25,13 @@ public class AdminService {
 
     private final UserRepository userRepo;
     private final CategoryRepository categoryRepo;
+    private final ReviewRepository reviewRepo;
 
     @Value("${app.admin-emails}")
     private List<String> adminEmails;
 
     @Transactional
-    public User approveJudge(String rawEmail) {
+    public User approveJudge(String rawEmail, String name) {
         String email = rawEmail.trim().toLowerCase();
 
         if (isAdminEmail(email)) {
@@ -48,7 +50,15 @@ public class AdminService {
                     "This email is already registered as " + user.getRole());
         }
 
+        if (user.getStatus() == UserStatus.APPROVED) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "A judge with this email already exists");
+        }
+
         user.setStatus(UserStatus.APPROVED);
+        if (name != null && !name.isBlank()) {
+            user.setName(name.trim());
+        }
         return userRepo.save(user);
     }
 
@@ -69,7 +79,7 @@ public class AdminService {
     }
 
     public record CategoryRef(Long id, String classCode, String subCode, String name) {}
-    public record JudgeView(String email, UserStatus status, List<CategoryRef> categories) {}
+    public record JudgeView(Long id, String name, String email, UserStatus status, List<CategoryRef> categories) {}
 
     @Transactional
     public JudgeView setCategories(String rawEmail, List<Long> categoryIds) {
@@ -79,6 +89,18 @@ public class AdminService {
                 .filter(u -> u.getRole() == Role.JUDGE)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Judge not found"));
 
+        return applyCategories(judge, categoryIds);
+    }
+
+    @Transactional
+    public JudgeView setCategoriesById(Long judgeId, List<Long> categoryIds) {
+        User judge = userRepo.findById(judgeId)
+                .filter(u -> u.getRole() == Role.JUDGE)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Judge not found"));
+        return applyCategories(judge, categoryIds);
+    }
+
+    private JudgeView applyCategories(User judge, List<Long> categoryIds) {
         Set<Long> ids = new HashSet<>(categoryIds);
         List<Category> categories = categoryRepo.findAllById(ids);
         if (categories.size() != ids.size()) {
@@ -87,6 +109,17 @@ public class AdminService {
 
         judge.setCategories(new HashSet<>(categories));
         return toView(judge);
+    }
+
+    // Remove a judge: their marks are deleted, the login is blocked and the categories are cleared
+    @Transactional
+    public void removeJudge(Long judgeId) {
+        User judge = userRepo.findById(judgeId)
+                .filter(u -> u.getRole() == Role.JUDGE)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Judge not found"));
+        reviewRepo.deleteByJudgeId(judge.getId());
+        judge.setStatus(UserStatus.BLOCKED);
+        judge.getCategories().clear();
     }
 
     @Transactional(readOnly = true)
@@ -99,7 +132,7 @@ public class AdminService {
                 .sorted(Comparator.comparing(Category::getClassCode).thenComparing(Category::getSubCode))
                 .map(c -> new CategoryRef(c.getId(), c.getClassCode(), c.getSubCode(), c.getSubName()))
                 .toList();
-        return new JudgeView(u.getEmail(), u.getStatus(), refs);
+        return new JudgeView(u.getId(), u.getName(), u.getEmail(), u.getStatus(), refs);
     }
 
     private boolean isAdminEmail(String email) {

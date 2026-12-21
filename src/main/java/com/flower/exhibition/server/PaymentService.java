@@ -24,6 +24,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
@@ -62,8 +63,14 @@ public class PaymentService {
     public record LinkResponse(String linkId, String shortUrl, long amountPaise) {}
 
 
-    public OrderResponse createOrder(String loginEmail, String orgName, String orgEmail, int plantCount,
-                                   List<Long> categoryIds) throws RazorpayException {
+    private static String nz(String s) {
+        return s == null ? "" : s.trim();
+    }
+
+    public OrderResponse createOrder(String loginEmail, String orgEmail, int plantCount,
+                                     RegistrationService.Profile profile,
+                                     List<Long> categoryIds) throws RazorpayException {
+        String orgName = profile.name();
         User user = userRepo.findByEmail(loginEmail)
                 .filter(u -> u.getRole() == Role.PARTICIPANT)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Not a participant"));
@@ -94,6 +101,8 @@ public class PaymentService {
             boolean same = p.getPlantCount() == plantCount
                     && p.getOrgEmail().equals(email)
                     && p.getOrgName().equals(orgName.trim())
+                    && Objects.equals(nz(p.getMobile()), nz(profile.mobile()))
+                    && Objects.equals(nz(p.getAddress()), nz(profile.address()))
                     && paymentRepo.findCategoryIds(p.getId()).equals(ids);
 
             if (fresh && same) {
@@ -124,6 +133,10 @@ public class PaymentService {
         payment.setUser(user);
         payment.setOrgName(orgName.trim());
         payment.setOrgEmail(email);
+        payment.setContactPerson(nz(profile.contactPerson()));
+        payment.setMobile(nz(profile.mobile()));
+        payment.setTelephone(nz(profile.telephone()));
+        payment.setAddress(nz(profile.address()));
         payment.setPlantCount(plantCount);
         payment.setAmountPaise(amountPaise);
         payment.setRazorpayOrderId(orderId);

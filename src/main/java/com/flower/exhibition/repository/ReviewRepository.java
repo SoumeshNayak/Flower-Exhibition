@@ -11,7 +11,7 @@ import java.util.Optional;
 
 public interface ReviewRepository extends JpaRepository<Review, Long> {
 
-    Optional<Review> findByEntryIdAndJudgeId(Long entryId, Long judgeId);
+    Optional<Review> findByEntryIdAndJudgeIdAndCategoryId(Long entryId, Long judgeId, Long categoryId);
 
     List<Review> findByJudgeId(Long judgeId);
 
@@ -30,6 +30,7 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
                c.subCode as subCode, c.subName as subName,
                e.token as token, avg(r.score) as averageScore, count(r) as reviewCount
         from Review r join r.entry e join e.categories c
+        where r.category.id = c.id
         group by c.id, c.classCode, c.className, c.subCode, c.subName, e.token
         order by c.classCode, c.subCode, avg(r.score) desc, e.token
         """)
@@ -38,6 +39,25 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
     @Modifying
     @Query("delete from Review r where r.entry.id = :entryId")
     void deleteByEntryId(@Param("entryId") Long entryId);
+
+    // marks for categories the token no longer belongs to
+    @Modifying
+    @Query("delete from Review r where r.entry.id = :entryId and r.category.id not in :categoryIds")
+    void deleteByEntryIdAndCategoryIdNotIn(@Param("entryId") Long entryId,
+                                            @Param("categoryIds") java.util.Collection<Long> categoryIds);
+
+    @Modifying
+    @Query("delete from Review r where r.judge.id = :judgeId")
+    void deleteByJudgeId(@Param("judgeId") Long judgeId);
+
+    // every (token, category) that has at least one mark
+    @Query("select distinct r.entry.id as entryId, r.category.id as categoryId from Review r")
+    List<EntryCategoryPair> findScoredPairs();
+
+    interface EntryCategoryPair {
+        Long getEntryId();
+        Long getCategoryId();
+    }
 
 
     // NEW: a "projection", a read-only shape for the query result

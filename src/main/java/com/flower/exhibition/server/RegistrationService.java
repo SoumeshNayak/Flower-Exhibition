@@ -26,9 +26,10 @@ public class RegistrationService {
     private final EntryRepository entryRepo;
     private final CategoryRepository categoryRepo;
     public record RegistrationResult(String token, String contactEmail, boolean alreadyRegistered) {}
+    public record Profile(String name, String contactPerson, String mobile, String telephone, String address) {}
 
     @Transactional
-    public RegistrationResult registerIndividual(String loginEmail, List<Long> categoryIds) {
+    public RegistrationResult registerIndividual(String loginEmail, Profile profile, List<Long> categoryIds) {
         // If not the user then not allowed
         User user = userRepo.findByEmail(loginEmail)
                 .filter(u -> u.getRole() == Role.PARTICIPANT)
@@ -59,6 +60,13 @@ public class RegistrationService {
         if (categories.size() != ids.size()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown category");
         }
+
+        participant.setName(profile.name().trim());
+        participant.setContactPerson(profile.contactPerson() == null ? "" : profile.contactPerson().trim());
+        participant.setMobile(profile.mobile());
+        participant.setTelephone(profile.telephone() == null ? "" : profile.telephone().trim());
+        participant.setAddress(profile.address().trim());
+        participant.setDeclarationAccepted(true);
 
         Entry entry = new Entry();
         entry.setParticipant(participant);

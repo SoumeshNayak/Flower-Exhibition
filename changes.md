@@ -16,6 +16,13 @@ Keep one entry per change, newest at the bottom of each section.
 | 2026-12-21 | Claude (applied by Soumesh) | Admin tokens | Step 8: admin edits a token's categories. `PUT /api/admin/tokens/{token}/categories` replaces the whole set (at least one category) | server/AdminTokenService, controller/AdminTokenController |
 | 2026-12-21 | Soumesh | Categories | Step 9: added the 21 missing categories (classes E, K, L, M, N, O, P) so the list matches the frontend. Total is now 66 | sql/categories-seed-2.sql |
 | 2026-12-21 | Claude (applied by Soumesh) | Judge scoring | Step 10: marks can be decimals in steps of 0.5 (0 to 10). `reviews.score` is now DOUBLE (SQL run by Soumesh) | entity/Review, controller/JudgeController, server/JudgeService |
+| 2026-12-21 | Claude (applied by Soumesh) | Judge scoring | Step 11: marks per entry (token + category). `POST /api/judge/reviews` now needs `categoryId`. New `GET /api/judge/entries` and `GET /api/judge/me`. Old `GET /api/judge/tokens` removed. `reviews` table recreated (SQL run by Soumesh) | entity/Review, entity/User, repository/ReviewRepository, server/JudgeService, controller/JudgeController |
+| 2026-12-21 | Claude (applied by Soumesh) | Auth and CORS | Step 12: CORS for the React app (`app.cors.allowed-origins`). Admin can log in on the Individual button | config/SecurityConfig, server/AuthService, resources/application.yml |
+| 2026-12-21 | Claude (applied by Soumesh) | Registration | Step 13: form details (name, contact person, mobile, telephone, address, declaration) stored on participants and payments. `GET /api/participant/me`. Individual and organization requests take those fields | entity/Participant, entity/Payment, server/RegistrationService, server/PaymentService, server/PaymentWebhookService, server/RegistrationQueryService, controller/ParticipantController |
+| 2026-12-21 | Claude (applied by Soumesh) | Admin judges | Step 14: judge id and name, duplicate judge check (409), remove judge, assign categories by id, `GET /api/admin/stats` | server/AdminService, server/AdminStatsService, controller/AdminController, controller/AdminStatsController, repository/UserRepository, repository/EntryRepository, repository/ReviewRepository |
+| 2026-12-21 | Claude (applied by Soumesh) | Admin registrations | Step 15: `GET /api/admin/registrations`, edit `PUT /api/admin/registrations/{token}`. Deleting an institution also frees it to register again. Removing a category deletes its marks | server/AdminTokenService, controller/AdminRegistrationController, repository/ReviewRepository |
+| 2026-12-21 | Claude (applied by Soumesh) | Results | Step 16: `GET /api/admin/results/entries` (per entry, with each judge's marks and rank). By-category results count only that category's marks | server/AdminEntryResultsService, controller/AdminEntryResultsController, repository/ReviewRepository |
+| 2026-12-21 | Claude (applied by Soumesh) | Testing | Postman collection for judge scoring (15 requests with automatic checks) | postman/flower-exhibition.postman_collection.json |
 
 ## Baseline: built before this log started (up to 2026-12-20)
 
@@ -30,21 +37,12 @@ Keep one entry per change, newest at the bottom of each section.
 | Claude (applied by Soumesh) | Individual | Registration, 4-digit token from entry id, PDF email, double-click retry |
 | Claude (applied by Soumesh) | Organization | Razorpay order (amount = plantCount x fee, set by server), payment link, signed webhook, idempotent `markPaid`, token and email, status endpoint, one open payment per user |
 
-## Planned: categories (not started)
+## Done: categories (Steps 1 to 6)
 
-| Step | What |
-|---|---|
-| 1 | `Category` entity, seed data, `GET /api/categories` |
-| 2 | Token categories, individual registration with `categoryIds` |
-| 3 | Organization flow: categories on `Payment`, copied to entry by webhook |
-| 4 | Admin assigns categories to judges |
-| 5 | Judge sees only matching tokens, overlap check on lookup and submit |
-| 6 | Winners per category |
+Category list, categories on registration, categories on payment, judge categories, judge sees only matching tokens, winners per category.
 
 ## Open items
 
-- Confirm the table name for `Entry` (`plant_entries` in code, `entries` used in earlier SQL tests).
-- Failed payment test (`payment.failed`) still to run.
-- CORS for the React app.
 - Second judge averaging test.
-- Switch email to SES or SendGrid, then deployment.
+- Load test and the full Postman test collection.
+- Switch email to SES or SendGrid, then deployment (cloud still to be chosen).

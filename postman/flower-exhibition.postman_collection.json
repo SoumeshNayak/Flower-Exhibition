@@ -1,0 +1,476 @@
+{
+  "info": {
+    "name": "Flower Exhibition - Step 11 (judge scoring per entry)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{judgeToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8081"
+    },
+    {
+      "key": "judgeToken",
+      "value": ""
+    },
+    {
+      "key": "adminToken",
+      "value": ""
+    },
+    {
+      "key": "catB",
+      "value": ""
+    },
+    {
+      "key": "catI",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1 List my entries",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/judge/entries"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+              "const list = pm.response.json();",
+              "const mine = list.filter(e => e.token === \"0004\");",
+              "const b = mine.find(e => e.code === \"B/a\");",
+              "const i = mine.find(e => e.code === \"I/a\");",
+              "pm.test(\"token 0004 is listed in B/a and in I/a\", () => { pm.expect(b, \"B/a entry\").to.exist; pm.expect(i, \"I/a entry\").to.exist; });",
+              "if (b && i) { pm.collectionVariables.set(\"catB\", b.categoryId); pm.collectionVariables.set(\"catI\", i.categoryId); }",
+              "pm.test(\"entryId is token-categoryId\", () => pm.expect(b.entryId).to.eql(\"0004-\" + b.categoryId));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "2 Score 0004 in B/a with 7.5",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/judge/reviews",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"token\":\"0004\",\"categoryId\":{{catB}},\"score\":7.5}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+              "const r = pm.response.json();",
+              "pm.test(\"score 7.5 saved for 0004 in B/a\", () => { pm.expect(r.score).to.eql(7.5); pm.expect(r.code).to.eql(\"B/a\"); pm.expect(r.token).to.eql(\"0004\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "3 List again: only B/a is scored",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/judge/entries"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+              "const list = pm.response.json();",
+              "const b = list.find(e => e.token === \"0004\" && e.code === \"B/a\");",
+              "const i = list.find(e => e.token === \"0004\" && e.code === \"I/a\");",
+              "pm.test(\"B/a has 7.5\", () => pm.expect(b.marks).to.eql(7.5));",
+              "pm.test(\"I/a is still not scored\", () => pm.expect(i.marks).to.eql(null));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "4 Score the same entry again with 8",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/judge/reviews",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"token\":\"0004\",\"categoryId\":{{catB}},\"score\":8}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+              "pm.test(\"score is 8\", () => pm.expect(pm.response.json().score).to.eql(8));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "5 List again: marks replaced, not duplicated",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/judge/entries"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+              "const rows = pm.response.json().filter(e => e.token === \"0004\" && e.code === \"B/a\");",
+              "pm.test(\"still exactly one entry for 0004 in B/a\", () => pm.expect(rows.length).to.eql(1));",
+              "pm.test(\"its marks were replaced by 8\", () => pm.expect(rows[0].marks).to.eql(8));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "6 Score 7.3 is rejected (400)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/judge/reviews",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"token\":\"0004\",\"categoryId\":{{catB}},\"score\":7.3}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"400\"+\" as expected\", () => pm.response.to.have.status(400));",
+              "pm.test(\"message mentions: steps of 0.5\", () => pm.expect(pm.response.json().message).to.include(\"steps of 0.5\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "7 Score 11 is rejected (400)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/judge/reviews",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"token\":\"0004\",\"categoryId\":{{catB}},\"score\":11}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"400\"+\" as expected\", () => pm.response.to.have.status(400));",
+              "pm.test(\"message mentions: steps of 0.5\", () => pm.expect(pm.response.json().message).to.include(\"steps of 0.5\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "8 Score -1 is rejected (400)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/judge/reviews",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"token\":\"0004\",\"categoryId\":{{catB}},\"score\":-1}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"400\"+\" as expected\", () => pm.response.to.have.status(400));",
+              "pm.test(\"message mentions: steps of 0.5\", () => pm.expect(pm.response.json().message).to.include(\"steps of 0.5\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "9 Category the token does not have (403)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/judge/reviews",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"token\":\"0004\",\"categoryId\":999999,\"score\":5}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"403\"+\" as expected\", () => pm.response.to.have.status(403));",
+              "pm.test(\"message mentions: not in that category\", () => pm.expect(pm.response.json().message).to.include(\"not in that category\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10 Unknown token (404)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/judge/reviews",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"token\":\"9999\",\"categoryId\":{{catB}},\"score\":5}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"404\"+\" as expected\", () => pm.response.to.have.status(404));",
+              "pm.test(\"message mentions: Token not found\", () => pm.expect(pm.response.json().message).to.include(\"Token not found\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "11 Missing categoryId (400)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/judge/reviews",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"token\":\"0004\",\"score\":5}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"400\"+\" as expected\", () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "12 No login token (401)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/judge/entries",
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"401\"+\" as expected\", () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "13 Admin removes I/a from the judge",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/admin/judges/categories",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"aayuft3@gmail.com\",\"categoryIds\":[{{catB}}]}"
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test(\"judge now has only B/a\", () => { pm.expect(j.categories.length).to.eql(1); pm.expect(j.categories[0].id).to.eql(Number(pm.collectionVariables.get(\"catB\"))); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "14 Judge scores I/a, no longer assigned (403)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/judge/reviews",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"token\":\"0004\",\"categoryId\":{{catI}},\"score\":5}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"403 as expected\", () => pm.response.to.have.status(403));",
+              "pm.test(\"message says the category is not assigned\", () => pm.expect(pm.response.json().message).to.include(\"not assigned to you\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "15 Admin gives I/a back to the judge",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/admin/judges/categories",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"aayuft3@gmail.com\",\"categoryIds\":[{{catB}},{{catI}}]}"
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+              "const ids = pm.response.json().categories.map(c => c.id).sort((a, b) => a - b);",
+              "const want = [Number(pm.collectionVariables.get(\"catB\")), Number(pm.collectionVariables.get(\"catI\"))].sort((a, b) => a - b);",
+              "pm.test(\"judge has B/a and I/a again\", () => pm.expect(ids).to.eql(want));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

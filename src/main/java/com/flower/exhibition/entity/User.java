@@ -21,6 +21,8 @@ public class User {
     @Column(nullable = false, unique = true)
     private String email;
 
+    private String name;           // shown on screens, e.g. a judge's name (optional)
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private Role role;

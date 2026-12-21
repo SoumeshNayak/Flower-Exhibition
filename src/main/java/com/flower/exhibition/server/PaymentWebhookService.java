@@ -57,6 +57,12 @@ public class PaymentWebhookService {
         participant.setType(ParticipantType.ORGANIZATION);
         participant.setOrgName(payment.getOrgName());
         participant.setContactEmail(payment.getOrgEmail());
+        participant.setName(payment.getOrgName());
+        participant.setContactPerson(payment.getContactPerson());
+        participant.setMobile(payment.getMobile());
+        participant.setTelephone(payment.getTelephone());
+        participant.setAddress(payment.getAddress());
+        participant.setDeclarationAccepted(true);
         participantRepo.save(participant);
 
         Entry entry = new Entry();
