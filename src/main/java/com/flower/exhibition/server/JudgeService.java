@@ -10,9 +10,11 @@ import com.flower.exhibition.enums.UserStatus;
 import com.flower.exhibition.repository.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.ArrayList;
@@ -29,6 +31,7 @@ public class JudgeService {
     private final UserRepository userRepo;
     private final EntryRepository entryRepo;
     private final ReviewRepository reviewRepo;
+    private final TransactionTemplate tx;     // runs each save attempt in its own transaction
 
     @Value("${app.max-score}")
     private int maxScore;
@@ -115,13 +118,21 @@ public class JudgeService {
 
 //    Picks 8 and presses Submit
 //    Save the marks for this token in this category, or change them if the judge already gave some
-    @Transactional
     public ReviewResult submitReview(String judgeEmail, String rawToken, Long categoryId, double score) {
         if (score < 0 || score > maxScore || (score * 2) % 1 != 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Score must be between 0 and " + maxScore + ", in steps of 0.5");
         }
+        try {
+            return tx.execute(status -> saveReview(judgeEmail, rawToken, categoryId, score));
+        } catch (DataIntegrityViolationException e) {
+            // Another request created this same mark in the same moment.
+            // The row exists now, so trying again finds it and updates it.
+            return tx.execute(status -> saveReview(judgeEmail, rawToken, categoryId, score));
+        }
+    }
 
+    private ReviewResult saveReview(String judgeEmail, String rawToken, Long categoryId, double score) {
         User judge = loadApprovedJudge(judgeEmail);
         Entry entry = findEntry(rawToken);
 
@@ -184,7 +195,7 @@ public class JudgeService {
     @Transactional(readOnly = true)
     public List<ReviewResult> listMyReviews(String judgeEmail) {
         User judge = loadApprovedJudge(judgeEmail);
-        return reviewRepo.findByJudgeId(judge.getId()).stream()
+        return reviewRepo.findWithEntryAndCategoryByJudgeId(judge.getId()).stream()
                 .map(r -> new ReviewResult(
                         entryId(r.getEntry().getToken(), r.getCategory().getId()),
                         r.getEntry().getToken(),

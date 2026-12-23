@@ -3,6 +3,7 @@ package com.flower.exhibition.server;
 import com.flower.exhibition.entity.Category;
 import com.flower.exhibition.entity.Entry;
 import com.flower.exhibition.entity.Participant;
+import com.flower.exhibition.entity.Payment;
 import com.flower.exhibition.enums.ParticipantType;
 import com.flower.exhibition.enums.PaymentStatus;
 import com.flower.exhibition.repository.EntryRepository;
@@ -10,12 +11,13 @@ import com.flower.exhibition.repository.ParticipantRepository;
 import com.flower.exhibition.repository.PaymentRepository;
 import com.flower.exhibition.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 // Builds the "registration" the screens show: who, which token, which categories, what was paid
@@ -44,18 +46,35 @@ public class RegistrationQueryService {
 
     @Transactional(readOnly = true)
     public List<RegistrationView> listAll() {
-        return entryRepo.findAll(Sort.by("id")).stream().map(this::toView).toList();
+        // paid amount per user, loaded once (the newest paid payment of a user wins)
+        Map<Long, Long> paidRupeesByUser = new HashMap<>();
+        for (Payment pay : paymentRepo.findByStatusOrderByIdAsc(PaymentStatus.PAID)) {
+            paidRupeesByUser.put(pay.getUser().getId(), pay.getAmountPaise() / 100);
+        }
+        // entries come with their participant and categories in one query
+        return entryRepo.findAllWithDetails().stream()
+                .sorted(Comparator.comparing(Entry::getId))
+                .map(e -> toView(e, paidRupeesByUser))
+                .toList();
     }
 
     public RegistrationView toView(Entry e) {
+        return toView(e, null);
+    }
+
+    // paidRupeesByUser is null when a single registration is built (then the payment is read from the database)
+    private RegistrationView toView(Entry e, Map<Long, Long> paidRupeesByUser) {
         Participant p = e.getParticipant();
         boolean org = p.getType() == ParticipantType.ORGANIZATION;
 
         long amountRupees = 0;
         if (org) {
-            amountRupees = paymentRepo.findTopByUserIdAndStatusOrderByIdDesc(p.getUser().getId(), PaymentStatus.PAID)
-                    .map(pay -> pay.getAmountPaise() / 100)
-                    .orElse(0L);
+            Long userId = p.getUser().getId();
+            amountRupees = paidRupeesByUser != null
+                    ? paidRupeesByUser.getOrDefault(userId, 0L)
+                    : paymentRepo.findTopByUserIdAndStatusOrderByIdDesc(userId, PaymentStatus.PAID)
+                            .map(pay -> pay.getAmountPaise() / 100)
+                            .orElse(0L);
         }
         String name = p.getName() != null ? p.getName() : (org && p.getOrgName() != null ? p.getOrgName() : p.getContactEmail());
 

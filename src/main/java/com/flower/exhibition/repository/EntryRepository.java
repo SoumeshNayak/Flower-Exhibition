@@ -1,6 +1,7 @@
 package com.flower.exhibition.repository;
 
 import com.flower.exhibition.entity.Entry;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -24,6 +25,12 @@ public interface EntryRepository extends JpaRepository<Entry, Long> {
         """)
     long countSharedCategories(@Param("entryId") Long entryId, @Param("judgeId") Long judgeId);
 
+    // all entries with their participant and categories in one query (admin results screen)
+    @EntityGraph(attributePaths = {"participant", "categories"})
+    @Query("select distinct e from Entry e")
+    List<Entry> findAllWithDetails();
+
+    @EntityGraph(attributePaths = "categories")      // load categories with the entries (avoids one query per entry)
     @Query("""
         select distinct e from Entry e join e.categories c
         where c.id in (select jc.id from User u join u.categories jc where u.id = :judgeId)

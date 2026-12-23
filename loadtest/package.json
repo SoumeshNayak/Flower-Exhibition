@@ -1,0 +1,9 @@
+{
+  "name": "flower-loadtest",
+  "private": true,
+  "type": "module",
+  "description": "Load and security checks for the Flower Exhibition API (local use only)",
+  "dependencies": {
+    "autocannon": "^9.0.0"
+  }
+}

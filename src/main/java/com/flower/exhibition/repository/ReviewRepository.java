@@ -1,6 +1,7 @@
 package com.flower.exhibition.repository;
 
 import com.flower.exhibition.entity.Review;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -14,6 +15,10 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
     Optional<Review> findByEntryIdAndJudgeIdAndCategoryId(Long entryId, Long judgeId, Long categoryId);
 
     List<Review> findByJudgeId(Long judgeId);
+
+    // a judge's marks with entry and category loaded in one query
+    @EntityGraph(attributePaths = {"entry", "category"})
+    List<Review> findWithEntryAndCategoryByJudgeId(Long judgeId);
 
     @Query("""
         select e.token as token,

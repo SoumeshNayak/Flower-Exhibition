@@ -61,7 +61,7 @@ public class AdminEntryResultsService {
 
         // one pending row per entry and category
         List<Pending> pending = new ArrayList<>();
-        for (Entry e : entryRepo.findAll()) {
+        for (Entry e : entryRepo.findAllWithDetails()) {
             for (Category c : e.getCategories()) {
                 List<Review> list = reviews.getOrDefault(e.getId() + ":" + c.getId(), List.of());
                 List<ScoreView> scores = list.stream()
@@ -74,14 +74,22 @@ public class AdminEntryResultsService {
             }
         }
 
+        // averages grouped by category once, so ranking does not compare every row with every other row
+        Map<Long, List<Double>> averagesByCategory = new HashMap<>();
+        for (Pending p : pending) {
+            if (p.rawAverage() != null) {
+                averagesByCategory.computeIfAbsent(p.category().getId(), k -> new ArrayList<>())
+                        .add(p.rawAverage());
+            }
+        }
+
         // rank inside each category: equal averages share a rank (1, 1, 3)
         List<EntryResult> results = new ArrayList<>();
         for (Pending p : pending) {
             Integer rank = null;
             if (p.rawAverage() != null) {
-                long better = pending.stream()
-                        .filter(o -> o.category().getId().equals(p.category().getId()))
-                        .filter(o -> o.rawAverage() != null && o.rawAverage() > p.rawAverage())
+                long better = averagesByCategory.get(p.category().getId()).stream()
+                        .filter(avg -> avg > p.rawAverage())
                         .count();
                 rank = (int) better + 1;
             }

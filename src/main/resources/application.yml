@@ -6,7 +6,7 @@ spring:
   jpa:
     hibernate:
       ddl-auto: update   # creates/updates tables from entities (fine for dev)
-    show-sql: true       # prints SQL so you can see what JPA does
+    show-sql: false       # prints SQL so you can see what JPA does
   servlet:
     multipart:
       max-file-size: 5MB
@@ -37,3 +37,18 @@ app:
     webhook-secret: ${RAZORPAY_WEBHOOK_SECRET}
     org-fee-paise: 2000
     max-plants: 50
+
+logging:
+  file:
+    name: logs/app.log          # everything is also written to this file
+  logback:
+    rollingpolicy:
+      max-file-size: 50MB       # a new file after 50 MB
+      max-history: 2            # keep 7 days of old files
+      total-size-cap: 500MB     # never more than 500 MB in total
+  level:
+    org.hibernate.SQL: DEBUG    # SQL statements, logged to console and file
+
+server:
+  tomcat:
+    max-keep-alive-requests: -1   # experiment: no limit on requests per connection, to test the ECONNRESET errors
