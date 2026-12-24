@@ -1,8 +1,10 @@
 // OTP rate limit check. It uses loginAs JUDGE with fake emails: every request is answered
 // 403 (not a judge) and NO email is sent, but each one still counts toward the limits.
-// Run (CMD):  node otp-limit-check.mjs      Optional: BASE_URL
-// Afterwards restart the backend, because this uses up this PC's 20 requests for the hour.
+// Run (CMD):  node otp-limit-check.mjs      Optional: BASE_URL, TOTAL_LIMIT (3000, must match the server setting)
+// It takes about 10 to 30 seconds. Afterwards restart the backend, because this uses up
+// the whole site's OTP requests for the hour.
 const BASE = process.env.BASE_URL || 'http://localhost:8081';
+const TOTAL = Number(process.env.TOTAL_LIMIT || 3000);
 const stamp = Date.now();
 const fake = (n) => `ratelimit-${stamp}-${n}@example.com`;
 
@@ -28,13 +30,18 @@ function expect(name, got, wantStatus, wantText) {
 expect('1. first request', await requestOtp(fake(1)), 403);
 // 2. same email again straight away: must wait 60 seconds
 expect('2. same email again', await requestOtp(fake(1)), 429, 'wait');
-// 3. 19 more different emails from this PC: all allowed, that makes 20 for this IP
+// 3. many different emails from this PC: all allowed (no limit per IP), up to the whole-site cap
 let allowed = 0;
-for (let n = 2; n <= 20; n++) if ((await requestOtp(fake(n))).status === 403) allowed++;
-console.log(`${allowed === 19 ? 'PASS' : 'FAIL'}  3. 19 different emails allowed: ${allowed} of 19`);
-if (allowed !== 19) failed++;
-// 4. the 21st request from this IP: blocked
-expect('4. 21st request from this IP', await requestOtp(fake(21)), 429, 'Too many');
+for (let start = 2; start <= TOTAL; start += 50) {
+  const batch = [];
+  for (let n = start; n < start + 50 && n <= TOTAL; n++) batch.push(requestOtp(fake(n)));
+  for (const r of await Promise.all(batch)) if (r.status === 403) allowed++;
+}
+const wanted = TOTAL - 1;
+console.log(`${allowed === wanted ? 'PASS' : 'FAIL'}  3. ${wanted} different emails allowed: ${allowed} of ${wanted}`);
+if (allowed !== wanted) failed++;
+// 4. one more request for the whole site: blocked
+expect(`4. request number ${TOTAL + 1} for the whole site`, await requestOtp(fake(TOTAL + 1)), 429, 'Too many');
 
 console.log(failed === 0 ? '\nALL PASSED. Restart the backend to reset the counts.' : `\n${failed} FAILED`);
 process.exit(failed ? 1 : 0);

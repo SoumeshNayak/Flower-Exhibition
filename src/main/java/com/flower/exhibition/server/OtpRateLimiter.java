@@ -11,42 +11,43 @@ import java.util.HashMap;
 import java.util.Map;
 
 // Limits how often OTP emails can be requested: a wait between requests for the same email,
-// a cap per email per hour, and a cap per visitor IP per hour.
+// a cap per email per hour, and a cap for the whole site per hour.
+// There is no limit per visitor IP: many visitors share one address (venue Wi-Fi, mobile networks, CloudFront).
 // The counts are kept in memory: a restart resets them, and each server instance counts on its own.
 @Component
 public class OtpRateLimiter {
     @Value("${app.otp.min-seconds-between-requests}") private int minSeconds;
     @Value("${app.otp.max-requests-per-hour}") private int maxPerEmail;
-    @Value("${app.otp.max-requests-per-ip-per-hour}") private int maxPerIp;
+    @Value("${app.otp.max-total-requests-per-hour}") private int maxTotal;
 
     private static final long HOUR_MS = 60L * 60 * 1000;
-    // request times (ms) per key: "email:<address>" or "ip:<address>"
-    private final Map<String, Deque<Long>> requests = new HashMap<>();
+    private final Map<String, Deque<Long>> byEmail = new HashMap<>();   // request times (ms) per email
+    private final Deque<Long> all = new ArrayDeque<>();                 // every allowed request in the last hour
 
-    public synchronized void check(String email, String ip) {
+    public synchronized void check(String email) {
         long now = System.currentTimeMillis();
-        Deque<Long> byEmail = recent("email:" + email.trim().toLowerCase(), now);
-        Deque<Long> byIp = recent("ip:" + ip, now);
+        String key = email.trim().toLowerCase();
+        Deque<Long> mine = byEmail.getOrDefault(key, new ArrayDeque<>());
+        dropOld(mine, now);
+        dropOld(all, now);
 
-        if (!byEmail.isEmpty() && now - byEmail.peekLast() < minSeconds * 1000L) {
+        if (!mine.isEmpty() && now - mine.peekLast() < minSeconds * 1000L) {
             throw tooMany("Please wait " + minSeconds + " seconds before asking for another OTP");
         }
-        if (byEmail.size() >= maxPerEmail || byIp.size() >= maxPerIp) {
+        if (mine.size() >= maxPerEmail || all.size() >= maxTotal) {
             throw tooMany("Too many OTP requests. Please try again later");
         }
-        byEmail.addLast(now);          // only counted when the request is allowed
-        byIp.addLast(now);
+        mine.addLast(now);                 // only allowed requests are counted
+        byEmail.put(key, mine);
+        all.addLast(now);
 
-        if (requests.size() > 10_000) {   // clean old keys so memory stays small
-            requests.values().removeIf(d -> d.isEmpty() || now - d.peekLast() >= HOUR_MS);
+        if (byEmail.size() > 10_000) {     // clean old keys so memory stays small
+            byEmail.values().removeIf(d -> { dropOld(d, now); return d.isEmpty(); });
         }
     }
 
-    // this key's request times from the last hour (older ones are dropped)
-    private Deque<Long> recent(String key, long now) {
-        Deque<Long> times = requests.computeIfAbsent(key, k -> new ArrayDeque<>());
+    private static void dropOld(Deque<Long> times, long now) {
         while (!times.isEmpty() && now - times.peekFirst() >= HOUR_MS) times.pollFirst();
-        return times;
     }
 
     private static ResponseStatusException tooMany(String message) {
