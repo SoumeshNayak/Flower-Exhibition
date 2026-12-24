@@ -32,10 +32,8 @@ build/
 ### VS Code ###
 .vscode/
 
-### Frontend ###
-frontend/node_modules/
-frontend/dist/
-frontend/.env
+### Frontend (moved to its own repository) ###
+frontend/
 
 ### Logs ###
 logs/

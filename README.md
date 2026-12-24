@@ -104,16 +104,10 @@ Errors use one JSON shape: `{ "status": 409, "message": "..." }`. A missing or e
 
 ## Frontend
 
-The React app (Vite + TypeScript) lives in `frontend/`. It needs the backend running on port 8081.
+The React app lives in its own repository (Flower-Exhibition-Frontend). It needs this backend running on port 8081.
 
-```
-cd frontend
-copy .env.example .env
-npm install
-npm run dev
-```
-
-It opens at http://localhost:5173. The API address is set in `frontend/.env` (`VITE_API_BASE_URL`). The backend allows this origin through `app.cors.allowed-origins`.
+Run it from that repository with `npm install`, `copy .env.example .env`, `npm run dev`. It opens at http://localhost:5173.
+The backend allows this origin through `app.cors.allowed-origins`.
 
 ## Status
 
