@@ -19,6 +19,7 @@ import org.json.JSONObject;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
@@ -67,11 +68,13 @@ public class PaymentService {
         return s == null ? "" : s.trim();
     }
 
+    @Transactional   // the user lock below is held until this method ends
     public OrderResponse createOrder(String loginEmail, String orgEmail, int plantCount,
                                      RegistrationService.Profile profile,
                                      List<Long> categoryIds) throws RazorpayException {
         String orgName = profile.name();
-        User user = userRepo.findByEmail(loginEmail)
+        // lock this user first, so a double-click waits and then finds the order the first click made
+        User user = userRepo.findForUpdateByEmail(loginEmail)
                 .filter(u -> u.getRole() == Role.PARTICIPANT)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Not a participant"));
         String email = orgEmail.trim().toLowerCase();
