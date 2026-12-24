@@ -34,6 +34,7 @@ Keep one entry per change, newest at the bottom of each section.
 | 2026-12-24 | Claude (applied by Soumesh) | Concurrency | Organization order creation: a double-click created 5 Razorpay orders (found by the test). `createOrder` now runs in a transaction and locks the user row first, so a second click waits and gets the same order. | `PaymentService.java`, `UserRepository.java` |
 | 2026-12-24 | Claude (applied by Soumesh) | Repository | Frontend moved to its own repository (Flower-Exhibition-Frontend). It is no longer tracked in this repo; `frontend/` is git-ignored and the README points to the new repo. | `.gitignore`, `README.md`, `frontend/` (untracked) |
 | 2026-12-24 | Claude (applied by Soumesh) | Testing | Added `register-double-click.mjs` (5 simultaneous individual registrations: one entry, one email; 4 duplicate-key errors were handled by the retry in the controller). No code change needed. | `loadtest/register-double-click.mjs` |
+| 2026-12-24 | Claude (applied by Soumesh) | Security | OTP request rate limit: 60 seconds between requests for the same email, 5 per email per hour, 20 per visitor IP per hour (429 when exceeded). Counts are kept in memory. Added `server.forward-headers-strategy: native` so the real visitor IP is used behind the AWS load balancer. | `OtpRateLimiter.java`, `AuthController.java`, `application.yml` |
 
 ## Baseline: built before this log started (up to 2026-12-20)
 

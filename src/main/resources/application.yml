@@ -28,6 +28,9 @@ app:
   otp:
     expiry-minutes: 5
     max-attempts: 5
+    min-seconds-between-requests: 60     # wait between two OTP requests for the same email
+    max-requests-per-hour: 5             # OTP requests per email per hour
+    max-requests-per-ip-per-hour: 20     # OTP requests per visitor IP per hour
   jwt:
     secret: ${JWT_SECRET}
     expiry-minutes: 480
@@ -50,5 +53,6 @@ logging:
     org.hibernate.SQL: DEBUG    # SQL statements, logged to console and file
 
 server:
+  forward-headers-strategy: native   # on AWS the real visitor IP comes from the load balancer, not the connection
   tomcat:
     max-keep-alive-requests: -1   # experiment: no limit on requests per connection, to test the ECONNRESET errors

@@ -4,6 +4,8 @@ import com.flower.exhibition.dto.AuthResponse;
 import com.flower.exhibition.dto.RequestOtpRequest;
 import com.flower.exhibition.dto.VerifyOtpRequest;
 import com.flower.exhibition.server.AuthService;
+import com.flower.exhibition.server.OtpRateLimiter;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -21,9 +23,12 @@ import java.util.Map;
 public class AuthController {
 
     private final AuthService authService;
+    private final OtpRateLimiter otpRateLimiter;
 
     @PostMapping("/request-otp")
-    public ResponseEntity<Map<String, String>> requestOtp(@Validated @RequestBody RequestOtpRequest req) {
+    public ResponseEntity<Map<String, String>> requestOtp(@Validated @RequestBody RequestOtpRequest req,
+                                                          HttpServletRequest http) {
+        otpRateLimiter.check(req.email(), http.getRemoteAddr());   // 429 when asked too often
         authService.requestOtp(req.email(), req.loginAs());
         return ResponseEntity.ok(Map.of("message", "OTP sent"));
     }
