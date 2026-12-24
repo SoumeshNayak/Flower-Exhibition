@@ -33,6 +33,7 @@ Keep one entry per change, newest at the bottom of each section.
 | 2026-12-24 | Claude (applied by Soumesh) | Testing | Added `webhook-check.mjs` (same signed webhook sent 21 times: one PAID, one participant, one entry, one email) and `order-double-click.mjs`. | `loadtest/webhook-check.mjs`, `loadtest/order-double-click.mjs` |
 | 2026-12-24 | Claude (applied by Soumesh) | Concurrency | Organization order creation: a double-click created 5 Razorpay orders (found by the test). `createOrder` now runs in a transaction and locks the user row first, so a second click waits and gets the same order. | `PaymentService.java`, `UserRepository.java` |
 | 2026-12-24 | Claude (applied by Soumesh) | Repository | Frontend moved to its own repository (Flower-Exhibition-Frontend). It is no longer tracked in this repo; `frontend/` is git-ignored and the README points to the new repo. | `.gitignore`, `README.md`, `frontend/` (untracked) |
+| 2026-12-24 | Claude (applied by Soumesh) | Testing | Added `register-double-click.mjs` (5 simultaneous individual registrations: one entry, one email; 4 duplicate-key errors were handled by the retry in the controller). No code change needed. | `loadtest/register-double-click.mjs` |
 
 ## Baseline: built before this log started (up to 2026-12-20)
 
