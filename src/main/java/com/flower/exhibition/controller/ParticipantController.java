@@ -59,7 +59,7 @@ public class ParticipantController {
     // For razorpay order request
     public record OrgOrderRequest(
             @NotBlank String name,
-            @NotBlank @Email String orgEmail,
+            @Email String orgEmail,
             String contactPerson,
             @NotBlank @Pattern(regexp = "\\d{10}", message = "Mobile number must be 10 digits") String mobile,
             String telephone,
@@ -84,7 +84,7 @@ public class ParticipantController {
         }
         Boolean emailSent = null;
         if (!result.alreadyRegistered()) {
-            emailSent = notificationService.sendTokenEmail(result.token(), result.contactEmail());
+            emailSent = notificationService.sendToken(result.token(), result.contactEmail(), result.phone());
         }
         return new RegisterResponse(result.token(), result.contactEmail(),
                 result.alreadyRegistered(), emailSent);
@@ -93,7 +93,9 @@ public class ParticipantController {
     @PostMapping("/register/organization/order")
     public PaymentService.OrderResponse createOrgOrder(@Valid @RequestBody OrgOrderRequest req,
                                                        Authentication auth) throws RazorpayException {
-        return paymentService.createOrder(auth.getName(), req.orgEmail(), req.plantCount(),
+        // orgEmail is optional: without it the login key is the contact (a phone login then gets the token on WhatsApp)
+        String orgEmail = (req.orgEmail() == null || req.orgEmail().isBlank()) ? auth.getName() : req.orgEmail();
+        return paymentService.createOrder(auth.getName(), orgEmail, req.plantCount(),
                 req.profile(), req.categoryIds());
     }
 

@@ -57,7 +57,7 @@ public class PaymentWebhookController {
 
             if ("payment.captured".equals(event)) {
                 webhookService.markPaid(orderId, paymentId).ifPresent(done ->
-                        notificationService.sendTokenEmail(done.token(), done.orgEmail()));
+                        notificationService.sendToken(done.token(), done.orgEmail(), done.phone()));
             } else if ("payment.failed".equals(event)) {
                 webhookService.markFailed(orderId);
             }else if ("payment_link.paid".equals(event)) {
@@ -65,7 +65,7 @@ public class PaymentWebhookController {
                 String refId = p.getJSONObject("payment_link").getJSONObject("entity").optString("reference_id");
                 String payId = p.getJSONObject("payment").getJSONObject("entity").optString("id");
                 webhookService.markPaid(refId, payId).ifPresent(done ->
-                        notificationService.sendTokenEmail(done.token(), done.orgEmail()));
+                        notificationService.sendToken(done.token(), done.orgEmail(), done.phone()));
             }
             else {
                 log.info("Ignoring event {}", event);

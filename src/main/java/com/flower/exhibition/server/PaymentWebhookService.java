@@ -26,7 +26,7 @@ public class PaymentWebhookService {
     private final ParticipantRepository participantRepo;
     private final EntryRepository entryRepo;
 
-    public record Completed(String token, String orgEmail) {
+    public record Completed(String token, String orgEmail, String phone) {
     }
 
     @Transactional
@@ -71,7 +71,7 @@ public class PaymentWebhookService {
         entry = entryRepo.save(entry);
         entry.setToken(String.format("%04d", entry.getId()));
 
-        return Optional.of(new Completed(entry.getToken(), payment.getOrgEmail()));
+        return Optional.of(new Completed(entry.getToken(), payment.getOrgEmail(), user.getPhone()));
     }
 
     @Transactional

@@ -4,6 +4,7 @@
 // Setup (CMD): log in as a NEW organization participant who has not registered yet, then
 //   set PARTICIPANT_TOKEN=<plaToken of that participant>
 //   set ORG_EMAIL=<an email not registered before, e.g. soumeshnayak2210+org2@gmail.com>
+//     (optional: leave it unset to test a phone-login organization without an email)
 // Run: node order-double-click.mjs     Optional: BASE_URL, COPIES (5), CATEGORY_ID (2)
 //
 // WARNING: this creates real orders in Razorpay (use TEST keys only).
@@ -12,10 +13,10 @@ const TOKEN = process.env.PARTICIPANT_TOKEN;
 const ORG_EMAIL = process.env.ORG_EMAIL;
 const COPIES = Number(process.env.COPIES || 5);
 const CATEGORY_ID = Number(process.env.CATEGORY_ID || 2);
-if (!TOKEN || !ORG_EMAIL) { console.error('Set PARTICIPANT_TOKEN and ORG_EMAIL first.'); process.exit(1); }
+if (!TOKEN) { console.error('Set PARTICIPANT_TOKEN first.'); process.exit(1); }
 
 const body = JSON.stringify({
-  name: 'Load Test Org', orgEmail: ORG_EMAIL, contactPerson: 'Test', mobile: '9999999999',
+  name: 'Load Test Org', ...(ORG_EMAIL ? { orgEmail: ORG_EMAIL } : {}), contactPerson: 'Test', mobile: '9999999999',
   telephone: '', address: 'Test address', declarationAccepted: true,
   plantCount: 1, categoryIds: [CATEGORY_ID],
 });

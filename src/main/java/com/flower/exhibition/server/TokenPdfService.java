@@ -10,6 +10,11 @@ import java.io.ByteArrayOutputStream;
 public class TokenPdfService {
 
     public byte[] generate(String token, String contactEmail) {
+        return generateWithContact(token, "Registered email: " + contactEmail);
+    }
+
+    // contactLine is printed as it is, e.g. "Registered email: a@b.com" or "Registered WhatsApp: +91 9876543210"
+    public byte[] generateWithContact(String token, String contactLine) {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         Document document = new Document(PageSize.A4, 50, 50, 80, 50);
 
@@ -34,7 +39,7 @@ public class TokenPdfService {
             tokenText.setSpacingBefore(20);
             document.add(tokenText);
 
-            Paragraph email = new Paragraph("Registered email: " + contactEmail,
+            Paragraph email = new Paragraph(contactLine,
                     FontFactory.getFont(FontFactory.HELVETICA, 12));
             email.setAlignment(Element.ALIGN_CENTER);
             email.setSpacingBefore(40);

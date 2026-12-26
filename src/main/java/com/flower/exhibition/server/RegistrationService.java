@@ -25,7 +25,7 @@ public class RegistrationService {
     private final ParticipantRepository participantRepo;
     private final EntryRepository entryRepo;
     private final CategoryRepository categoryRepo;
-    public record RegistrationResult(String token, String contactEmail, boolean alreadyRegistered) {}
+    public record RegistrationResult(String token, String contactEmail, String phone, boolean alreadyRegistered) {}
     public record Profile(String name, String contactPerson, String mobile, String telephone, String address) {}
 
     @Transactional
@@ -51,7 +51,7 @@ public class RegistrationService {
         // if user is already participant then return the existing token
         Optional<Entry> existing = entryRepo.findByParticipantId(participant.getId());
         if (existing.isPresent()) {
-            return new RegistrationResult(existing.get().getToken(), participant.getContactEmail(), true);
+            return new RegistrationResult(existing.get().getToken(), participant.getContactEmail(), user.getPhone(), true);
         }
 
         // OR else create a new entry and return it
@@ -78,7 +78,7 @@ public class RegistrationService {
         }
         entry.setToken(String.format("%04d", entry.getId())); // saved automatically at commit
 
-        return new RegistrationResult(entry.getToken(), participant.getContactEmail(), false);
+        return new RegistrationResult(entry.getToken(), participant.getContactEmail(), user.getPhone(), false);
 
     }
 
