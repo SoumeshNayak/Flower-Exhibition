@@ -21,6 +21,7 @@ public class OtpService {
 
     private final OtpCodeRepository otpRepo;
     private final PasswordEncoder encoder;
+    private final WhatsAppService whatsAppService;
     private final JavaMailSender mailSender;
     private final SecureRandom random = new SecureRandom();
 
@@ -29,19 +30,25 @@ public class OtpService {
     @Value("${app.otp.max-attempts}")   private int maxAttempts;
 
     @Transactional
-    public void generateAndSend(String email) {
-        otpRepo.deleteByEmail(email);                        // only one live OTP per email
+    // key = the user's email (for a phone login: the placeholder or saved email). phone = null means send by email.
+    public void generateAndSend(String key, String phone) {
+        otpRepo.deleteByEmail(key);                          // only one live OTP per key
 
         String otp = String.format("%06d", random.nextInt(1_000_000));
 
         OtpCode code = new OtpCode();
-        code.setEmail(email);
+        code.setEmail(key);
         code.setCodeHash(encoder.encode(otp));               // hash, never plain
         code.setExpiresAt(LocalDateTime.now().plusMinutes(expiryMinutes));
         otpRepo.save(code);
 
+        if (phone != null) {
+            whatsAppService.sendOtp(phone, otp);
+            return;
+        }
+
         SimpleMailMessage msg = new SimpleMailMessage();
-        msg.setTo(email);
+        msg.setTo(key);
         msg.setSubject("Your login OTP");
         msg.setText("Your OTP is " + otp + ". It is valid for " + expiryMinutes + " minutes.");
         mailSender.send(msg);

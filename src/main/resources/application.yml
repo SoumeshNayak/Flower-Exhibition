@@ -31,6 +31,8 @@ app:
     min-seconds-between-requests: 60     # wait between two OTP requests for the same email
     max-requests-per-hour: 5             # OTP requests per email per hour
     max-total-requests-per-hour: 3000    # OTP requests for the whole site per hour
+  whatsapp:
+    enabled: false      # false = only write the OTP/token to the log. On the server: APP_WHATSAPP_ENABLED=true
   jwt:
     secret: ${JWT_SECRET}
     expiry-minutes: 480

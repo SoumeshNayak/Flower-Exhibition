@@ -26,13 +26,15 @@ public class AuthController {
 
     @PostMapping("/request-otp")
     public ResponseEntity<Map<String, String>> requestOtp(@Validated @RequestBody RequestOtpRequest req) {
-        otpRateLimiter.check(req.email());   // 429 when asked too often
-        authService.requestOtp(req.email(), req.loginAs());
+        String key = authService.loginKey(req.email(), req.phone());
+        otpRateLimiter.check(key);   // 429 when asked too often
+        authService.requestOtp(key, req.phone(), req.loginAs());
         return ResponseEntity.ok(Map.of("message", "OTP sent"));
     }
 
     @PostMapping("/verify-otp")
     public ResponseEntity<AuthResponse> verifyOtp(@Valid @RequestBody VerifyOtpRequest req) {
-        return ResponseEntity.ok(authService.verifyOtp(req.email(), req.otp(), req.loginAs()));
+        String key = authService.loginKey(req.email(), req.phone());
+        return ResponseEntity.ok(authService.verifyOtp(key, req.phone(), req.otp(), req.loginAs()));
     }
 }

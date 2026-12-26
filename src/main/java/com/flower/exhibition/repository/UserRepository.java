@@ -14,6 +14,7 @@ import java.util.Optional;
 
 public interface UserRepository extends JpaRepository<User, Long> {
     Optional<User> findByEmail(String email);
+    Optional<User> findByPhone(String phone);
 
     // locks this user's row until the transaction ends (used to serialize order creation)
     @Lock(LockModeType.PESSIMISTIC_WRITE)

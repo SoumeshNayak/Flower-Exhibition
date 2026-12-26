@@ -21,6 +21,9 @@ public class User {
     @Column(nullable = false, unique = true)
     private String email;
 
+    @Column(unique = true, length = 10)
+    private String phone;          // 10-digit mobile for WhatsApp login (optional)
+
     private String name;           // shown on screens, e.g. a judge's name (optional)
 
     @Enumerated(EnumType.STRING)

@@ -28,10 +28,36 @@ public class AuthService {
 
 
 
-    public void requestOtp(String rawEmail, LoginAs loginAs) {
-        String email = rawEmail.trim().toLowerCase();
-        checkEligibility(email, loginAs);
-        otpService.generateAndSend(email);
+    private static final String PHONE_DOMAIN = "@phone.local";
+
+    // The key for the OTP, the limits and the user: the email, or for a phone login the user's
+    // email (a placeholder like 9876543210@phone.local for a new phone user).
+    public String loginKey(String email, String phone) {
+        boolean hasEmail = email != null && !email.isBlank();
+        boolean hasPhone = phone != null && !phone.isBlank();
+        if (hasEmail == hasPhone) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Enter either an email or a phone number");
+        }
+        if (hasEmail) {
+            String e = normalize(email);
+            if (e.endsWith(PHONE_DOMAIN)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Enter a valid email address");
+            }
+            return e;
+        }
+        return userRepo.findByPhone(phone).map(User::getEmail).orElse(phone + PHONE_DOMAIN);
+    }
+
+    private void checkPhoneLogin(String phone, LoginAs loginAs) {
+        if (phone != null && loginAs == LoginAs.JUDGE) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Judge login needs an email");
+        }
+    }
+
+    public void requestOtp(String key, String phone, LoginAs loginAs) {
+        checkPhoneLogin(phone, loginAs);
+        checkEligibility(key, loginAs);
+        otpService.generateAndSend(key, phone);
     }
 
     private boolean isAdmin(String email) {
@@ -61,7 +87,7 @@ public class AuthService {
         return email.trim().toLowerCase();
     }
 
-    private User findOrCreateUser(String email, LoginAs loginAs) {
+    private User findOrCreateUser(String email, String phone, LoginAs loginAs) {
         Optional<User> existing = userRepo.findByEmail(email);
         if (existing.isPresent()) {
             return existing.get();
@@ -70,20 +96,21 @@ public class AuthService {
         // Judges can never be created here, they must already exist.
         User u = new User();
         u.setEmail(email);
+        u.setPhone(phone);
         u.setRole(isAdmin(email) ? Role.ADMIN : Role.PARTICIPANT);
         u.setStatus(UserStatus.ACTIVE);
         return userRepo.save(u);
     }
 
-    public AuthResponse verifyOtp(String rawEmail, String otp, LoginAs loginAs) {
-        String email = normalize(rawEmail);
-        checkEligibility(email, loginAs);
+    public AuthResponse verifyOtp(String key, String phone, String otp, LoginAs loginAs) {
+        checkPhoneLogin(phone, loginAs);
+        checkEligibility(key, loginAs);
 
-        if (!otpService.verify(email, otp)) {
+        if (!otpService.verify(key, otp)) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid or expired OTP");
         }
 
-        User user = findOrCreateUser(email, loginAs);
+        User user = findOrCreateUser(key, phone, loginAs);
         String token = jwtService.generate(user.getEmail(), user.getRole());
         return new AuthResponse(token, user.getRole(), user.getEmail());
     }
