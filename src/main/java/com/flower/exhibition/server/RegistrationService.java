@@ -76,7 +76,7 @@ public class RegistrationService {
         if (entry.getId() > 9999) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Registration is full");
         }
-        entry.setToken(String.format("%04d", entry.getId())); // saved automatically at commit
+        entry.setToken("I" + String.format("%04d", entry.getId())); // I = individual // saved automatically at commit
 
         return new RegistrationResult(entry.getToken(), participant.getContactEmail(), user.getPhone(), false);
 

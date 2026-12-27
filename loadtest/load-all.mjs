@@ -10,7 +10,7 @@
 //
 // Optional settings (all have defaults):
 //   BASE_URL=http://localhost:8081   CONNECTIONS=20   DURATION=15 (seconds)
-//   REVIEW_TOKEN=0004   REVIEW_CATEGORY_ID=2   (entry used by the token lookup and the write test)
+//   REVIEW_TOKEN=I0004   REVIEW_CATEGORY_ID=2   (entry used by the token lookup and the write test)
 //   PARTICIPANT_TOKEN=<participant jwt>        (adds two participant endpoints)
 //   WRITE=1   also tests POST /api/judge/reviews. It overwrites this judge's mark on that entry with 7.5.
 //
@@ -23,7 +23,7 @@ const ADMIN = process.env.ADMIN_TOKEN;
 const PARTICIPANT = process.env.PARTICIPANT_TOKEN;
 const CONNECTIONS = Number(process.env.CONNECTIONS || 20);
 const DURATION = Number(process.env.DURATION || 15);
-const REVIEW_TOKEN = process.env.REVIEW_TOKEN || '0004';
+const REVIEW_TOKEN = process.env.REVIEW_TOKEN || 'I0004';
 const REVIEW_CATEGORY_ID = Number(process.env.REVIEW_CATEGORY_ID || 2);
 const WRITE = process.env.WRITE === '1';
 

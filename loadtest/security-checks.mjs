@@ -41,7 +41,7 @@ for (const p of ['/api/categories', '/api/judge/me', '/api/judge/entries', '/api
   '/api/admin/results/entries', '/api/participant/me', '/api/participant/org-fee']) {
   add('no token', 'GET', p, null, [401]);
 }
-add('no token, scoring', 'POST', '/api/judge/reviews', null, [401], { body: { token: '0004', categoryId: 2, score: 5 } });
+add('no token, scoring', 'POST', '/api/judge/reviews', null, [401], { body: { token: 'I0004', categoryId: 2, score: 5 } });
 
 // 2. bad tokens
 add('garbage token', 'GET', '/api/judge/me', 'abc', [401]);
@@ -56,7 +56,7 @@ add('judge on admin stats', 'GET', '/api/admin/stats', JUDGE, [403]);
 add('judge on admin results', 'GET', '/api/admin/results/entries', JUDGE, [403]);
 add('judge on participant me', 'GET', '/api/participant/me', JUDGE, [403]);
 add('admin on judge me', 'GET', '/api/judge/me', ADMIN, [403]);
-add('admin scoring as judge', 'POST', '/api/judge/reviews', ADMIN, [403], { body: { token: '0004', categoryId: 2, score: 5 } });
+add('admin scoring as judge', 'POST', '/api/judge/reviews', ADMIN, [403], { body: { token: 'I0004', categoryId: 2, score: 5 } });
 add('admin on participant me', 'GET', '/api/participant/me', ADMIN, [403]);
 if (PARTICIPANT) {
   add('participant on judge me', 'GET', '/api/judge/me', PARTICIPANT, [403]);
@@ -66,23 +66,25 @@ if (PARTICIPANT) {
 
 // 4. bad input on scoring (valid judge token)
 const review = (name, body, expect, extra = {}) => add(name, 'POST', '/api/judge/reviews', JUDGE, expect, { body, ...extra });
-review('score 7.3 (not a 0.5 step)', { token: '0004', categoryId: 2, score: 7.3 }, [400]);
-review('score 11', { token: '0004', categoryId: 2, score: 11 }, [400]);
-review('score -1', { token: '0004', categoryId: 2, score: -1 }, [400]);
-review('score as text', { token: '0004', categoryId: 2, score: 'abc' }, [400]);
-review('score missing', { token: '0004', categoryId: 2 }, [400]);
+review('token without letter', { token: '0004', categoryId: 2, score: 5 }, [400]);
+review('token with wrong letter', { token: 'X0004', categoryId: 2, score: 5 }, [400]);
+review('score 7.3 (not a 0.5 step)', { token: 'I0004', categoryId: 2, score: 7.3 }, [400]);
+review('score 11', { token: 'I0004', categoryId: 2, score: 11 }, [400]);
+review('score -1', { token: 'I0004', categoryId: 2, score: -1 }, [400]);
+review('score as text', { token: 'I0004', categoryId: 2, score: 'abc' }, [400]);
+review('score missing', { token: 'I0004', categoryId: 2 }, [400]);
 review('token missing', { categoryId: 2, score: 5 }, [400]);
-review('categoryId missing', { token: '0004', score: 5 }, [400]);
-review('categoryId as text', { token: '0004', categoryId: 'x', score: 5 }, [400]);
+review('categoryId missing', { token: 'I0004', score: 5 }, [400]);
+review('categoryId as text', { token: 'I0004', categoryId: 'x', score: 5 }, [400]);
 review('empty object', {}, [400]);
 review('invalid JSON', null, [400], { rawBody: '{ not json' });
-review('wrong content type', null, [400, 415], { rawBody: 'token=0004', contentType: 'text/plain' });
+review('wrong content type', null, [400, 415], { rawBody: 'token=I0004', contentType: 'text/plain' });
 review('huge token string (200 KB)', { token: 'A'.repeat(200000), categoryId: 2, score: 5 }, [400, 403, 404, 413]);
-review('token that does not exist', { token: '9999', categoryId: 2, score: 5 }, [403, 404]);
-review('category that does not exist', { token: '0004', categoryId: 999999, score: 5 }, [400, 403, 404]);
+review('token that does not exist', { token: 'I9999', categoryId: 2, score: 5 }, [403, 404]);
+review('category that does not exist', { token: 'I0004', categoryId: 999999, score: 5 }, [400, 403, 404]);
 
 // 5. odd paths and methods
-add('SQL-style text in token path', 'GET', "/api/judge/tokens/0004'%20OR%20'1'='1", JUDGE, [400, 403, 404]);
+add('SQL-style text in token path', 'GET', "/api/judge/tokens/I0004'%20OR%20'1'='1", JUDGE, [400, 403, 404]);
 add('path traversal text', 'GET', '/api/judge/tokens/..%2f..%2fetc%2fpasswd', JUDGE, [400, 403, 404]);
 add('very long token path (5000 chars)', 'GET', '/api/judge/tokens/' + 'A'.repeat(5000), JUDGE, [400, 403, 404, 414]);
 add('unknown path', 'GET', '/api/does-not-exist', JUDGE, [404]);

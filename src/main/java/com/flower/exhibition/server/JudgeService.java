@@ -65,13 +65,14 @@ public class JudgeService {
                 .filter(u -> u.getRole() == Role.JUDGE && u.getStatus() == UserStatus.APPROVED)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Judge access revoked"));
     }
-    // check if the token is 4 digit ot not
+    // token = letter (I individual, A organization) + 1 to 4 digits; "i31" becomes "I0031"
     private String normalizeToken(String raw) {
-        String t = raw.trim();
-        if (!t.matches("\\d{1,4}")) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Token must be 1 to 4 digits");
+        String t = raw.trim().toUpperCase();
+        if (!t.matches("[IA]\\d{1,4}")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Enter the token with its letter, e.g. I0031 or A0032");
         }
-        return String.format("%04d", Integer.parseInt(t));
+        return t.charAt(0) + String.format("%04d", Integer.parseInt(t.substring(1)));
     }
     // the judge must share at least one category with the token
     private void requireSharedCategory(Entry entry, User judge) {

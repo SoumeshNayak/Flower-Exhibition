@@ -66,3 +66,5 @@ Category list, categories on registration, categories on payment, judge categori
 - Second judge averaging test.
 - Load test and the full Postman test collection.
 - Switch email to SES or SendGrid, then deployment (cloud still to be chosen).
+| 2026-12-27 | Claude (applied by Soumesh) | Feature | Token prefix: individual tokens start with `I` (`I0031`), organization tokens with `A` (`A0032`). The number is still the entry id, so tokens stay unique. Judge token lookup and scoring now need the letter (`i31` becomes `I0031`; digits only gives 400). `load-all.mjs` and `security-checks.mjs` use `I0004`. Old test tokens in the local DB were converted once by SQL (34 rows, `A` for organizations, `I` for individuals). | `RegistrationService.java`, `PaymentWebhookService.java`, `JudgeService.java`, `loadtest/load-all.mjs`, `loadtest/security-checks.mjs` |
+| 2026-12-27 | Claude (applied by Soumesh) | Test | `security-checks.mjs`: 2 new checks, a token without a letter and a token with a wrong letter are refused with 400. | `loadtest/security-checks.mjs` |

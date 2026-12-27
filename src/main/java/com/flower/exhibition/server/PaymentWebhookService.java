@@ -69,7 +69,7 @@ public class PaymentWebhookService {
         entry.setParticipant(participant);
         entry.setCategories(new HashSet<>(payment.getCategories()));
         entry = entryRepo.save(entry);
-        entry.setToken(String.format("%04d", entry.getId()));
+        entry.setToken("A" + String.format("%04d", entry.getId())); // A = organization
 
         return Optional.of(new Completed(entry.getToken(), payment.getOrgEmail(), user.getPhone()));
     }
