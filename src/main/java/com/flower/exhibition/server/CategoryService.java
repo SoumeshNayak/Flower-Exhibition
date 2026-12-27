@@ -17,7 +17,7 @@ public class CategoryService {
 
     private final CategoryRepository categoryRepo;
 
-    public record Option(Long id, String code, String name) {}
+    public record Option(Long id, String code, String name, String appliesTo) {}
     public record ClassGroup(String classCode, String className, List<Option> options) {}
 
     @Transactional(readOnly = true)
@@ -30,7 +30,7 @@ public class CategoryService {
                 .map(list -> new ClassGroup(
                         list.get(0).getClassCode(),
                         list.get(0).getClassName(),
-                        list.stream().map(c -> new Option(c.getId(), c.getSubCode(), c.getSubName())).toList()))
+                        list.stream().map(c -> new Option(c.getId(), c.getSubCode(), c.getSubName(), c.getAppliesTo().name())).toList()))
                 .toList();
     }
 }

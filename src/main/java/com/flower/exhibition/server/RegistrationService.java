@@ -60,6 +60,12 @@ public class RegistrationService {
         if (categories.size() != ids.size()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown category");
         }
+        for (Category c : categories) {
+            if (!c.allows(ParticipantType.INDIVIDUAL)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        c.getSubName() + " is not open to individuals");
+            }
+        }
 
         participant.setName(profile.name().trim());
         participant.setContactPerson(profile.contactPerson() == null ? "" : profile.contactPerson().trim());

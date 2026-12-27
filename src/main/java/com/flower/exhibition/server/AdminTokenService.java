@@ -68,6 +68,14 @@ public class AdminTokenService {
         if (categories.size() != ids.size()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown category");
         }
+        ParticipantType type = entry.getParticipant().getType();
+        for (Category c : categories) {
+            if (!c.allows(type)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        c.getSubName() + " is not open to "
+                                + (type == ParticipantType.ORGANIZATION ? "organizations" : "individuals"));
+            }
+        }
         entry.setCategories(new HashSet<>(categories));
         reviewRepo.deleteByEntryIdAndCategoryIdNotIn(entry.getId(), ids);
         return categories;

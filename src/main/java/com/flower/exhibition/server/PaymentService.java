@@ -3,6 +3,7 @@ package com.flower.exhibition.server;
 import com.flower.exhibition.entity.Category;
 import com.flower.exhibition.entity.Payment;
 import com.flower.exhibition.entity.User;
+import com.flower.exhibition.enums.ParticipantType;
 import com.flower.exhibition.enums.PaymentStatus;
 import com.flower.exhibition.enums.Role;
 import com.flower.exhibition.repository.CategoryRepository;
@@ -86,6 +87,12 @@ public class PaymentService {
         List<Category> categories = categoryRepo.findAllById(ids);
         if (categories.size() != ids.size()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown category");
+        }
+        for (Category c : categories) {
+            if (!c.allows(ParticipantType.ORGANIZATION)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        c.getSubName() + " is not open to organizations");
+            }
         }
         // If he or she is already participated as Individual then not allowed
         if (participantRepo.findByUserId(user.getId()).isPresent()) {
