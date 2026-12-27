@@ -26,7 +26,7 @@ public interface EntryRepository extends JpaRepository<Entry, Long> {
     long countSharedCategories(@Param("entryId") Long entryId, @Param("judgeId") Long judgeId);
 
     // all entries with their participant and categories in one query (admin results screen)
-    @EntityGraph(attributePaths = {"participant", "categories"})
+    @EntityGraph(attributePaths = {"participant", "participant.user", "categories"})
     @Query("select distinct e from Entry e")
     List<Entry> findAllWithDetails();
 

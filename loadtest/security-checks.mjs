@@ -68,6 +68,7 @@ if (PARTICIPANT) {
 const review = (name, body, expect, extra = {}) => add(name, 'POST', '/api/judge/reviews', JUDGE, expect, { body, ...extra });
 review('token without letter', { token: '0004', categoryId: 2, score: 5 }, [400]);
 review('token with wrong letter', { token: 'X0004', categoryId: 2, score: 5 }, [400]);
+review('remark longer than 60 characters', { token: 'I0004', categoryId: 2, score: 5, remark: 'x'.repeat(61) }, [400]);
 review('score 7.3 (not a 0.5 step)', { token: 'I0004', categoryId: 2, score: 7.3 }, [400]);
 review('score 11', { token: 'I0004', categoryId: 2, score: 11 }, [400]);
 review('score -1', { token: 'I0004', categoryId: 2, score: -1 }, [400]);

@@ -4,6 +4,7 @@ import com.flower.exhibition.server.JudgeService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
@@ -22,7 +23,8 @@ public class JudgeController {
     public record SubmitReviewRequest(
             @NotBlank String token,
             @NotNull Long categoryId,
-            @NotNull Double score) {}
+            @NotNull Double score,
+            @Size(max = 60, message = "Remark can be at most 60 characters") String remark) {}
 
     @GetMapping("/me")
     public JudgeService.JudgeProfile me(Authentication auth) {
@@ -42,7 +44,7 @@ public class JudgeController {
     @PostMapping("/reviews")
     public JudgeService.ReviewResult submit(@Valid @RequestBody SubmitReviewRequest req,
                                             Authentication auth) {
-        return judgeService.submitReview(auth.getName(), req.token(), req.categoryId(), req.score());
+        return judgeService.submitReview(auth.getName(), req.token(), req.categoryId(), req.score(), req.remark());
     }
 
     @GetMapping("/reviews")

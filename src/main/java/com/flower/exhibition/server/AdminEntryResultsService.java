@@ -30,12 +30,14 @@ public class AdminEntryResultsService {
     private final ReviewRepository reviewRepo;
     private final UserRepository userRepo;
 
-    public record ScoreView(String judgeName, double marks) {}
+    public record ScoreView(String judgeName, double marks, String remark) {}
 
     public record EntryResult(String entryId, String code, String classLetter, String categoryLabel,
                               String tokenNumber, String contestantName, String participantType,
                               List<ScoreView> scores, int judgesAssigned,
-                              Double average, Integer rank) {}
+                              Double average, Integer rank,
+                              String contactPerson, String email, String whatsapp, String mobile,
+                              String telephone, String address, String registeredOn) {}
 
     private record Pending(Entry entry, Category category, List<ScoreView> scores, Double rawAverage) {}
 
@@ -65,7 +67,7 @@ public class AdminEntryResultsService {
             for (Category c : e.getCategories()) {
                 List<Review> list = reviews.getOrDefault(e.getId() + ":" + c.getId(), List.of());
                 List<ScoreView> scores = list.stream()
-                        .map(r -> new ScoreView(judgeName(r.getJudge()), r.getScore()))
+                        .map(r -> new ScoreView(judgeName(r.getJudge()), r.getScore(), nullToEmpty(r.getComment())))
                         .sorted(Comparator.comparing(ScoreView::judgeName))
                         .toList();
                 Double raw = list.isEmpty() ? null
@@ -74,24 +76,21 @@ public class AdminEntryResultsService {
             }
         }
 
-        // averages grouped by category once, so ranking does not compare every row with every other row
-        Map<Long, List<Double>> averagesByCategory = new HashMap<>();
+        // averages grouped by category and participant type, so individuals and organizations
+        // are ranked separately inside each category
+        Map<String, List<Double>> averagesByGroup = new HashMap<>();
         for (Pending p : pending) {
             if (p.rawAverage() != null) {
-                averagesByCategory.computeIfAbsent(p.category().getId(), k -> new ArrayList<>())
+                averagesByGroup.computeIfAbsent(groupKey(p), k -> new ArrayList<>())
                         .add(p.rawAverage());
             }
         }
 
-        // rank inside each category: equal averages share a rank (1, 1, 3)
         List<EntryResult> results = new ArrayList<>();
         for (Pending p : pending) {
             Integer rank = null;
             if (p.rawAverage() != null) {
-                long better = averagesByCategory.get(p.category().getId()).stream()
-                        .filter(avg -> avg > p.rawAverage())
-                        .count();
-                rank = (int) better + 1;
+                rank = rankOf(averagesByGroup.get(groupKey(p)), p.rawAverage());
             }
             Participant who = p.entry().getParticipant();
             results.add(new EntryResult(
@@ -105,7 +104,14 @@ public class AdminEntryResultsService {
                     p.scores(),
                     judgesPerCategory.getOrDefault(p.category().getId(), 0),
                     p.rawAverage() == null ? null : Math.round(p.rawAverage() * 100.0) / 100.0,
-                    rank));
+                    rank,
+                    nullToEmpty(who.getContactPerson()),
+                    realEmail(who.getContactEmail()),
+                    nullToEmpty(who.getUser().getPhone()),
+                    nullToEmpty(who.getMobile()),
+                    nullToEmpty(who.getTelephone()),
+                    nullToEmpty(who.getAddress()),
+                    p.entry().getCreatedAt() == null ? "" : p.entry().getCreatedAt().toString()));
         }
 
         results.sort(Comparator
@@ -113,6 +119,24 @@ public class AdminEntryResultsService {
                 .thenComparing(EntryResult::rank, Comparator.nullsLast(Comparator.<Integer>naturalOrder()))
                 .thenComparing(EntryResult::contestantName));
         return results;
+    }
+
+    private static String nullToEmpty(String v) {
+        return v == null ? "" : v;
+    }
+
+    // a phone-login user has the placeholder "<phone>@phone.local" as email: never show it
+    private static String realEmail(String email) {
+        return (email == null || email.endsWith("@phone.local")) ? "" : email;
+    }
+
+    private static String groupKey(Pending p) {
+        return p.category().getId() + ":" + p.entry().getParticipant().getType();
+    }
+
+    // equal averages share a rank and the next rank follows directly (1, 2, 2, 3)
+    static int rankOf(List<Double> groupAverages, double mine) {
+        return (int) groupAverages.stream().distinct().filter(avg -> avg > mine).count() + 1;
     }
 
     private static String judgeName(User judge) {

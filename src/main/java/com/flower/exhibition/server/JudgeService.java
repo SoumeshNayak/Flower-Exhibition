@@ -36,11 +36,14 @@ public class JudgeService {
     @Value("${app.max-score}")
     private int maxScore;
 
+    private static final int MAX_REMARK_LENGTH = 60;
+
     // An "entry" is one token in one category. entryId looks like "0004-2" (token, category id).
     public record EntryView(String entryId, String token, Long categoryId, String code,
-                            String classLetter, String categoryLabel, Double marks) {}   // marks is null if not scored yet
+                            String classLetter, String categoryLabel, Double marks,
+                            String remark) {}   // marks is null if not scored yet; remark is "" when there is none
     public record TokenLookup(String token, List<EntryView> entries) {}
-    public record ReviewResult(String entryId, String token, String code, double score) {}
+    public record ReviewResult(String entryId, String token, String code, double score, String remark) {}
     public record JudgeProfile(String name, String email, List<String> categoryCodes) {}
 
     private static final Comparator<EntryView> ENTRY_ORDER =
@@ -54,9 +57,11 @@ public class JudgeService {
         return c.getClassCode() + "/" + c.getSubCode();
     }
 
-    private static EntryView toView(Entry e, Category c, Double marks) {
+    private static EntryView toView(Entry e, Category c, Review mine) {
         return new EntryView(entryId(e.getToken(), c.getId()), e.getToken(), c.getId(), codeOf(c),
-                c.getClassCode(), c.getSubName(), marks);
+                c.getClassCode(), c.getSubName(),
+                mine == null ? null : mine.getScore(),
+                mine == null || mine.getComment() == null ? "" : mine.getComment());
     }
 
     // check if the judge is approved
@@ -86,13 +91,13 @@ public class JudgeService {
         return entryRepo.findByToken(token)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Token not found"));
     }
-    // this judge's marks, keyed by "entryId:categoryId"
-    private Map<String, Double> myMarks(Long judgeId) {
-        Map<String, Double> marks = new HashMap<>();
+    // this judge's reviews (mark and remark), keyed by "entryId:categoryId"
+    private Map<String, Review> myReviews(Long judgeId) {
+        Map<String, Review> reviews = new HashMap<>();
         for (Review r : reviewRepo.findByJudgeId(judgeId)) {
-            marks.put(r.getEntry().getId() + ":" + r.getCategory().getId(), r.getScore());
+            reviews.put(r.getEntry().getId() + ":" + r.getCategory().getId(), r);
         }
-        return marks;
+        return reviews;
     }
 
     //Types token 7 and presses Search
@@ -105,12 +110,12 @@ public class JudgeService {
 
         Set<Long> myCategoryIds = judge.getCategories().stream()
                 .map(Category::getId).collect(Collectors.toSet());
-        Map<String, Double> marks = myMarks(judge.getId());
+        Map<String, Review> mine = myReviews(judge.getId());
 
         List<EntryView> entries = new ArrayList<>();
         for (Category c : entry.getCategories()) {
             if (myCategoryIds.contains(c.getId())) {
-                entries.add(toView(entry, c, marks.get(entry.getId() + ":" + c.getId())));
+                entries.add(toView(entry, c, mine.get(entry.getId() + ":" + c.getId())));
             }
         }
         entries.sort(ENTRY_ORDER);
@@ -119,21 +124,32 @@ public class JudgeService {
 
 //    Picks 8 and presses Submit
 //    Save the marks for this token in this category, or change them if the judge already gave some
-    public ReviewResult submitReview(String judgeEmail, String rawToken, Long categoryId, double score) {
+    public ReviewResult submitReview(String judgeEmail, String rawToken, Long categoryId, double score,
+                                     String remark) {
         if (score < 0 || score > maxScore || (score * 2) % 1 != 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Score must be between 0 and " + maxScore + ", in steps of 0.5");
         }
+        String cleanRemark = remark == null ? null : remark.trim();
+        if (cleanRemark != null && cleanRemark.isEmpty()) {
+            cleanRemark = null;
+        }
+        if (cleanRemark != null && cleanRemark.length() > MAX_REMARK_LENGTH) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Remark can be at most " + MAX_REMARK_LENGTH + " characters");
+        }
+        final String savedRemark = cleanRemark;
         try {
-            return tx.execute(status -> saveReview(judgeEmail, rawToken, categoryId, score));
+            return tx.execute(status -> saveReview(judgeEmail, rawToken, categoryId, score, savedRemark));
         } catch (DataIntegrityViolationException e) {
             // Another request created this same mark in the same moment.
             // The row exists now, so trying again finds it and updates it.
-            return tx.execute(status -> saveReview(judgeEmail, rawToken, categoryId, score));
+            return tx.execute(status -> saveReview(judgeEmail, rawToken, categoryId, score, savedRemark));
         }
     }
 
-    private ReviewResult saveReview(String judgeEmail, String rawToken, Long categoryId, double score) {
+    private ReviewResult saveReview(String judgeEmail, String rawToken, Long categoryId, double score,
+                                    String remark) {
         User judge = loadApprovedJudge(judgeEmail);
         Entry entry = findEntry(rawToken);
 
@@ -157,8 +173,10 @@ public class JudgeService {
                 });
 
         review.setScore(score);
+        review.setComment(remark);
         reviewRepo.save(review);
-        return new ReviewResult(entryId(entry.getToken(), categoryId), entry.getToken(), codeOf(category), score);
+        return new ReviewResult(entryId(entry.getToken(), categoryId), entry.getToken(), codeOf(category), score,
+                remark == null ? "" : remark);
     }
     // All entries (token + category) that this judge is allowed to score
     @Transactional(readOnly = true)
@@ -166,13 +184,13 @@ public class JudgeService {
         User judge = loadApprovedJudge(judgeEmail);
         Set<Long> myCategoryIds = judge.getCategories().stream()
                 .map(Category::getId).collect(Collectors.toSet());
-        Map<String, Double> marks = myMarks(judge.getId());
+        Map<String, Review> mine = myReviews(judge.getId());
 
         List<EntryView> entries = new ArrayList<>();
         for (Entry e : entryRepo.findEntriesSharingCategories(judge.getId())) {
             for (Category c : e.getCategories()) {
                 if (myCategoryIds.contains(c.getId())) {
-                    entries.add(toView(e, c, marks.get(e.getId() + ":" + c.getId())));
+                    entries.add(toView(e, c, mine.get(e.getId() + ":" + c.getId())));
                 }
             }
         }
@@ -201,7 +219,8 @@ public class JudgeService {
                         entryId(r.getEntry().getToken(), r.getCategory().getId()),
                         r.getEntry().getToken(),
                         codeOf(r.getCategory()),
-                        r.getScore()))
+                        r.getScore(),
+                        r.getComment() == null ? "" : r.getComment()))
                 .toList();
     }
 
