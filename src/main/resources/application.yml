@@ -33,6 +33,14 @@ app:
     max-total-requests-per-hour: 3000    # OTP requests for the whole site per hour
   whatsapp:
     enabled: false      # false = only write the OTP/token to the log. On the server: APP_WHATSAPP_ENABLED=true
+    base-url: ${WHATSAPP_BASE_URL:https://graph.facebook.com}
+    api-version: ${WHATSAPP_API_VERSION:v25.0}
+    phone-number-id: ${WHATSAPP_PHONE_NUMBER_ID:}
+    access-token: ${WHATSAPP_ACCESS_TOKEN:}      # secret: only in the environment, never in this file
+    country-code: "91"
+    template-language: en_US
+    otp-template: flower_login_otp
+    token-template: flower_token
   jwt:
     secret: ${JWT_SECRET}
     expiry-minutes: 480
