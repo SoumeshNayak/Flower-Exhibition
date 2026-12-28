@@ -1,0 +1,16 @@
+.git
+.gitignore
+.gitattributes
+.idea
+.mvn/wrapper/maven-wrapper.jar
+target
+logs
+frontend
+loadtest
+postman
+sql
+*.md
+*.pdf
+.env
+.stale-*
+.stale-wtest

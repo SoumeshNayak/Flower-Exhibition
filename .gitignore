@@ -38,3 +38,6 @@ frontend/
 ### Logs ###
 logs/
 loadtest/node_modules/
+
+### Secrets for Docker (real values, never commit) ###
+.env

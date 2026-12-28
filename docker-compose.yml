@@ -1,0 +1,14 @@
+# Runs the backend on the server.  Start:  docker compose up -d     Stop:  docker compose down
+# DOCKERHUB_USER and APP_TAG come from the .env file next to this file (see .env.example).
+services:
+  app:
+    image: ${DOCKERHUB_USER}/flower-backend:${APP_TAG:-latest}
+    env_file: .env
+    ports:
+      - "8081:8081"
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "3"
