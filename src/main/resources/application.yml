@@ -28,7 +28,7 @@ app:
   otp:
     expiry-minutes: 5
     max-attempts: 5
-    min-seconds-between-requests: 60     # wait between two OTP requests for the same email
+    min-seconds-between-requests: 15     # wait between two OTP requests for the same email
     max-requests-per-hour: 5             # OTP requests per email per hour
     max-total-requests-per-hour: 3000    # OTP requests for the whole site per hour
   whatsapp:
