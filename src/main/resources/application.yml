@@ -1,19 +1,19 @@
 spring:
   datasource:
-    url: jdbc:mysql://localhost:3306/flower_db
-    username: root
+    url: ${DB_URL:jdbc:mysql://localhost:3306/flower_db}
+    username: ${DB_USERNAME:root}
     password: ${DB_PASSWORD}
   jpa:
     hibernate:
-      ddl-auto: update   # creates/updates tables from entities (fine for dev)
+      ddl-auto: ${DB_DDL_AUTO:update}   # creates/updates tables from entities: update for dev/first start, validate in production
     show-sql: false       # prints SQL so you can see what JPA does
   servlet:
     multipart:
-      max-file-size: 5MB
+      max-file-size: ${MAX_UPLOAD_SIZE:5MB}
   mail:
-    host: smtp.gmail.com
-    port: 587
-    username: soumeshnayak2210@gmail.com
+    host: ${MAIL_HOST:smtp.gmail.com}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:plabbsr@plantloversassociation.in}   # also the "from" address of every email
     password: ${GOOGLE_APP_SECRET}   # Google Account > Security > App passwords (needs 2-step verification)
     properties:
       mail.smtp.auth: true
@@ -21,47 +21,47 @@ spring:
 
 app:
   admin-emails: soumeshnayak2210@gmail.com
-  max-score: 10
+  max-score: ${MAX_SCORE:10}
   cors:
     allowed-origins: http://localhost:5173
-  upload-dir: uploads/
+  upload-dir: ${UPLOAD_DIR:uploads/}
   otp:
-    expiry-minutes: 5
-    max-attempts: 5
-    min-seconds-between-requests: 15     # wait between two OTP requests for the same email
-    max-requests-per-hour: 5             # OTP requests per email per hour
-    max-total-requests-per-hour: 3000    # OTP requests for the whole site per hour
+    expiry-minutes: ${OTP_EXPIRY_MINUTES:5}
+    max-attempts: ${OTP_MAX_ATTEMPTS:5}
+    min-seconds-between-requests: ${OTP_MIN_SECONDS:15}     # wait between two OTP requests for the same email
+    max-requests-per-hour: ${OTP_MAX_PER_HOUR:5}             # OTP requests per email per hour
+    max-total-requests-per-hour: ${OTP_MAX_TOTAL_PER_HOUR:3000}    # OTP requests for the whole site per hour
   whatsapp:
     enabled: false      # false = only write the OTP/token to the log. On the server: APP_WHATSAPP_ENABLED=true
     base-url: ${WHATSAPP_BASE_URL:https://graph.facebook.com}
     api-version: ${WHATSAPP_API_VERSION:v25.0}
     phone-number-id: ${WHATSAPP_PHONE_NUMBER_ID:}
     access-token: ${WHATSAPP_ACCESS_TOKEN:}      # secret: only in the environment, never in this file
-    country-code: "91"
-    template-language: en_US
-    otp-template: flower_login_otp
-    token-template: flower_token
+    country-code: "${WHATSAPP_COUNTRY_CODE:91}"
+    template-language: ${WHATSAPP_LANGUAGE:en_US}
+    otp-template: ${WHATSAPP_OTP_TEMPLATE:flower_login_otp}
+    token-template: ${WHATSAPP_TOKEN_TEMPLATE:flower_token}
   jwt:
     secret: ${JWT_SECRET}
-    expiry-minutes: 480
+    expiry-minutes: ${JWT_EXPIRY_MINUTES:480}
   razorpay:
     key-id: ${RAZORPAY_KEY_ID}
     key-secret: ${RAZORPAY_KEY_SECRET}
     webhook-secret: ${RAZORPAY_WEBHOOK_SECRET}
-    org-fee-paise: 2000
-    max-plants: 50
+    org-fee-paise: ${ORG_FEE_PAISE:2000}   # in paise: 2000 = Rs 20 per entry (Razorpay minimum is 100)
+    max-plants: ${MAX_PLANTS:50}
 
 logging:
   file:
-    name: logs/app.log          # everything is also written to this file
+    name: ${LOG_FILE:logs/app.log}          # everything is also written to this file
   logback:
     rollingpolicy:
       max-file-size: 50MB       # a new file after 50 MB
-      max-history: 2            # keep 7 days of old files
+      max-history: 2            # keep 2 old files
       total-size-cap: 500MB     # never more than 500 MB in total
   level:
-    org.hibernate.SQL: DEBUG    # SQL statements, logged to console and file
+    org.hibernate.SQL: ${LOGGING_LEVEL_ORG_HIBERNATE_SQL:DEBUG}    # SQL statements, logged to console and file
 
 server:
   tomcat:
-    max-keep-alive-requests: -1   # experiment: no limit on requests per connection, to test the ECONNRESET errors
+    max-keep-alive-requests: ${TOMCAT_MAX_KEEP_ALIVE_REQUESTS:-1}   # experiment: no limit on requests per connection, to test the ECONNRESET errors
