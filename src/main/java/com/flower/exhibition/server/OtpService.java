@@ -28,6 +28,7 @@ public class OtpService {
     @Value("${app.otp.expiry-minutes}")
     private int expiryMinutes;
     @Value("${app.otp.max-attempts}")   private int maxAttempts;
+    @Value("${spring.mail.username}")   private String fromAddress;
 
     @Transactional
     // key = the user's email (for a phone login: the placeholder or saved email). phone = null means send by email.
@@ -48,6 +49,7 @@ public class OtpService {
         }
 
         SimpleMailMessage msg = new SimpleMailMessage();
+        msg.setFrom(fromAddress);
         msg.setTo(key);
         msg.setSubject("Your login OTP");
         msg.setText("Your OTP is " + otp + ". It is valid for " + expiryMinutes + " minutes.");
